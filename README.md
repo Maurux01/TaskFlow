@@ -40,12 +40,13 @@ TaskFlow/
 │   ├── logo.png
 │   ├── Taskflow.png
 │   └── wireframe.png
-├── sprint#1/            # Guías PDF de las tareas 1 a 3
-├── sprint#2/            # Guías PDF de las tareas 4 a 6
-└── sprint#3/            # Guía PDF de la tarea 7
+└── SPRINTS/
+    ├── sprint#1/        # Guías PDF de las tareas 1 a 3
+    ├── sprint#2/        # Guías PDF de las tareas 4 a 6
+    └── sprint#3/        # Guías PDF de las tareas 7 y 8
 ```
 
-Las guías de los sprints se conservan únicamente en formato PDF dentro de las carpetas `sprint#1/`, `sprint#2/` y `sprint#3/`.
+Las guías de los sprints se conservan únicamente en formato PDF dentro de la carpeta `SPRINTS/`.
 
 ## Wireframe
 
@@ -121,7 +122,7 @@ Proyecto publicado: https://maurux01.github.io/TaskFlow/
 - Cada tarjeta incluye el botón **Delete** con la clase `delete-button` (además de las clases de estilo del proyecto).
 - `TaskManager.deleteTask(taskId)` construye `newTasks`, conserva solo las tareas cuyo `id` es diferente y actualiza `this.tasks`.
 - El `EventListener` de `click` sobre `#taskList` detecta `delete-button`, obtiene el contenedor con `data-task-id`, convierte el id con `Number()` y ejecuta `deleteTask()` → `save()` → `render()`.
-- Las tareas se guardan en `localStorage` (`taskFlowTasks`); al recargar, la tarea eliminada no vuelve a aparecer.
+- Las tareas se guardan en `localStorage`; al recargar, la tarea eliminada no vuelve a aparecer.
 - Las tarjetas de ejemplo del HTML se convierten en tareas del `TaskManager` la primera vez, para que también puedan eliminarse y persistir.
 - Métodos `save()`, `load()` y `render()` centralizan persistencia y dibujado de la lista.
 
@@ -131,7 +132,7 @@ Proyecto publicado: https://maurux01.github.io/TaskFlow/
 - La aplicación permite crear, marcar como completada, cambiar el estado y eliminar tareas.
 - La eliminación y los cambios de estado permanecen al recargar la página.
 - Deploy actualizado con la versión final del Sprint 2 y enlace verificado desde este README.
-- Guías de entrega conservadas en PDF en `sprint#1/` y `sprint#2/`.
+- Guías de entrega conservadas en PDF en `SPRINTS/sprint#1/` y `SPRINTS/sprint#2/`.
 
 ## Cumplimiento del Sprint 3
 
@@ -151,11 +152,20 @@ Proyecto publicado: https://maurux01.github.io/TaskFlow/
 - Se conservan el historial de commits y las funcionalidades de los sprints anteriores: formulario y validación, cambio de estado, eliminar, reloj, clima, frase y calendario.
 - `api.js` quedó integrado en `js/index.js` para respetar la estructura base del PDF (`js/index.js` + `js/taskManager.js`), sin perder ninguna integración previa.
 
-> **Nota:** la Tarea 8 del Sprint 3 (persistencia de tareas en LocalStorage como nueva actividad) no se ha adelantado. El guardado en `localStorage` que ya existe corresponde a los avances de los sprints anteriores y se mantuvo intacto.
+### Tarea 8 — Persistencia de tareas en LocalStorage
+- `TaskManager.save()` convierte `this.tasks` a JSON mediante `JSON.stringify()` y lo guarda en LocalStorage bajo la clave `tasks`.
+- `this.currentId` se convierte a `String` y se guarda en LocalStorage bajo la clave `currentId`.
+- `TaskManager.load()` recupera `tasks` con `localStorage.getItem()` y lo convierte nuevamente a arreglo con `JSON.parse()`.
+- `currentId` se recupera con `localStorage.getItem()` y se convierte a `Number` antes de asignarlo a `this.currentId`.
+- Después de agregar una tarea y después de actualizar su estado a `DONE`, se ejecuta `taskManager.save()`.
+- Al iniciar la aplicación se ejecutan `taskManager.load()` y `taskManager.render()`.
+- Las tareas y el `currentId` persisten después de refrescar o volver a abrir la página; la secuencia de IDs continúa.
+- Se conserva compatibilidad de lectura con la clave anterior `taskFlowTasks` para no perder datos existentes.
 
 ### Cierre del Sprint 3
-- Guía de entrega de la Tarea 7 conservada en PDF en `sprint#3/`.
-- Cambios listos para ser guardados mediante commits en el mismo repositorio.
+- Guías de entrega de las Tareas 7 y 8 conservadas en PDF en `SPRINTS/sprint#3/`.
+- Repositorio actualizado con historial de commits y avances del Sprint 3.
+- README y deploy deben corresponder a la versión final del proyecto, verificando crear, actualizar, eliminar y persistir tareas.
 
 ## Créditos
 

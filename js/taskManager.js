@@ -70,26 +70,41 @@ class TaskManager {
     // Persistencia en localStorage
     save() {
         try {
-            localStorage.setItem(this.storageKey, JSON.stringify(this.tasks));
-        } catch (e) {
-            console.warn('No se pudo guardar en localStorage:', e);
+            const taskJson=JSON.stringify(this.tasks);
+            localStorage.setItem('tasks',taskJson);
+
+            const currentId = String(this.currentId);
+            localStorage.setItem('currentId', currentId);
+        } catch(e){
+            console.warn("No se pudo guardar en localStorage: ", e);
         }
     }
 
     load() {
         try {
-            const stored = JSON.parse(localStorage.getItem(this.storageKey));
-            if (!Array.isArray(stored)) return false;
+            let loaded = false;
+            const tasksJson = localStorage.getItem('tasks') || localStorage.getItem(this.storageKey);
+            if (tasksJson) {
+                const stored = JSON.parse(tasksJson);
+                if (Array.isArray(stored)) {
+                    this.tasks = stored.map(function (task) {
+                        const status = task.status === 'Completada' ? 'DONE' : task.status;
+                        return Object.assign({}, task, { id: Number(task.id), status: status });
+                    });
+                    loaded = true;
+                }
+            }
 
-            // Normalizar ids a número y estados heredados "Completada" a "DONE"
-            this.tasks = stored.map(function (task) {
-                const status = task.status === 'Completada' ? 'DONE' : task.status;
-                return Object.assign({}, task, { id: Number(task.id), status: status });
-            });
-            this.currentId = this.tasks.reduce(function (max, task) {
-                return Math.max(max, task.id || 0);
-            }, 0);
-            return true;
+            const currentId = localStorage.getItem('currentId');
+            if (currentId !== null) {
+                this.currentId = Number(currentId);
+            } else if (this.tasks.length) {
+                this.currentId = this.tasks.reduce(function (max, task) {
+                    return Math.max(max, task.id || 0);
+                }, 0);
+            }
+
+            return loaded;
         } catch (e) {
             return false;
         }
