@@ -3,41 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TaskFlow </title>
+    <meta name="theme-color" content="#008080">
+    <title>TaskFlow</title>
     <link rel="icon" type="image/png" href="assets/logo.png?v=1">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="CSS/style.css?v=22" rel="stylesheet">
+    <link href="CSS/style.css?v=24" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" defer></script>
-    <script src="js/taskManager.js?v=22" defer></script>
-    <script src="js/index.js?v=22" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/es.global.min.js" defer></script>
+    <script src="js/taskManager.js?v=24" defer></script>
+    <script src="js/index.js?v=24" defer></script>
 </head>
 <body>
     <header>
         <div class="logo">
-            <img src="assets/logo.png" width="40px">
-           <span>TaskFlow</span> 
+            <img src="assets/logo.png" width="40" height="40" alt="Logo de TaskFlow">
+            <span>TaskFlow</span>
         </div>
         <div class="header-actions">
-            <button class="icon-btn" title="Configuración">⚙️</button>
-            <button class="icon-btn" title="Perfil"><a href="HTML/Account.html">👤</a></button>
+            <button class="icon-btn" type="button" id="notifyBtn" title="Configurar notificaciones" aria-label="Configurar notificaciones" aria-pressed="false">🔔</button>
+            <button class="icon-btn" type="button" id="soundToggleBtn" title="Silenciar sonido" aria-label="Silenciar sonido" aria-pressed="false">🔊</button>
+            <button class="icon-btn" type="button" id="settingsBtn" title="Configuración" aria-label="Configuración">⚙️</button>
+            <a class="icon-btn" href="HTML/Account.html" title="Perfil" aria-label="Abrir cuenta">👤</a>
         </div>
     </header>
 
     <main>
         <!-- PANEL IZQUIERDO: TAREAS -->
-        <section class="tasks-panel">
+        <section class="tasks-panel" aria-label="Panel de tareas">
             <div class="tasks-header">
                 <h2 class="panel-title">Mis tareas</h2>
             </div>
-            <div class="task-list" id="taskList">
+            <div class="task-list" id="taskList" role="list" aria-label="Lista de tareas">
                 <!-- Tarjeta de tarea 1 -->
-                <div class="task-card card" data-task-id="1">
+                <div class="task-card card" data-task-id="1" role="listitem">
                     <div class="task-card-header">
-                        <input type="checkbox" class="task-checkbox" disabled checked>
+                        <input type="checkbox" class="task-checkbox" disabled checked aria-label="Tarea completada">
                         <span class="task-name completed">Terminar el wireframe</span>
-                        <select class="task-status status-done">
+                        <select class="task-status status-done" aria-label="Estado de Terminar el wireframe">
                             <option value="DONE" disabled selected>DONE</option>
                             <option value="Pendiente">Pendiente</option>
                             <option value="En progreso">En progreso</option>
@@ -48,17 +52,17 @@
                     <div class="task-card-footer">
                         <span class="task-date">📅 2026-11-05</span>
                         <div class="task-card-actions">
-                            <button type="button" class="done-button btn btn-success" title="Mark As Done">Mark As Done</button>
-                            <button type="button" class="delete-button delete-btn" title="Delete">Delete</button>
+                            <button type="button" class="done-button btn btn-success" title="Reabrir tarea">Reabrir</button>
+                            <button type="button" class="delete-button delete-btn" title="Mover a la papelera">Delete</button>
                         </div>
                     </div>
                 </div>
                 <!-- Tarjeta de tarea 2 -->
-                <div class="task-card card" data-task-id="2">
+                <div class="task-card card" data-task-id="2" role="listitem">
                     <div class="task-card-header">
-                        <input type="checkbox" class="task-checkbox" disabled checked>
+                        <input type="checkbox" class="task-checkbox" disabled checked aria-label="Tarea completada">
                         <span class="task-name completed">Implementar formulario</span>
-                        <select class="task-status status-done">
+                        <select class="task-status status-done" aria-label="Estado de Implementar formulario">
                             <option value="DONE" disabled selected>DONE</option>
                             <option value="Pendiente">Pendiente</option>
                             <option value="En progreso">En progreso</option>
@@ -69,17 +73,17 @@
                     <div class="task-card-footer">
                         <span class="task-date">📅 2026-11-08</span>
                         <div class="task-card-actions">
-                            <button type="button" class="done-button btn btn-success" title="Mark As Done">Mark As Done</button>
-                            <button type="button" class="delete-button delete-btn" title="Delete">Delete</button>
+                            <button type="button" class="done-button btn btn-success" title="Reabrir tarea">Reabrir</button>
+                            <button type="button" class="delete-button delete-btn" title="Mover a la papelera">Delete</button>
                         </div>
                     </div>
                 </div>
                 <!-- Tarjeta de tarea 3 -->
-                <div class="task-card card" data-task-id="3">
+                <div class="task-card card" data-task-id="3" role="listitem">
                     <div class="task-card-header">
-                        <input type="checkbox" class="task-checkbox" disabled>
+                        <input type="checkbox" class="task-checkbox" disabled aria-label="Tarea pendiente">
                         <span class="task-name">Estudiar Bootstrap</span>
-                        <select class="task-status status-pending">
+                        <select class="task-status status-pending" aria-label="Estado de Estudiar Bootstrap">
                             <option value="Pendiente" selected>Pendiente</option>
                             <option value="En progreso">En progreso</option>
                             <option value="Importante">Importante</option>
@@ -89,17 +93,17 @@
                     <div class="task-card-footer">
                         <span class="task-date">📅 2026-11-10</span>
                         <div class="task-card-actions">
-                            <button type="button" class="done-button btn btn-success" title="Mark As Done">Mark As Done</button>
-                            <button type="button" class="delete-button delete-btn" title="Delete">Delete</button>
+                            <button type="button" class="done-button btn btn-success" title="Marcar como hecha">Mark As Done</button>
+                            <button type="button" class="delete-button delete-btn" title="Mover a la papelera">Delete</button>
                         </div>
                     </div>
                 </div>
                 <!-- Tarjeta de tarea 4 -->
-                <div class="task-card card" data-task-id="4">
+                <div class="task-card card" data-task-id="4" role="listitem">
                     <div class="task-card-header">
-                        <input type="checkbox" class="task-checkbox" disabled>
+                        <input type="checkbox" class="task-checkbox" disabled aria-label="Tarea pendiente">
                         <span class="task-name">Conectar API del clima</span>
-                        <select class="task-status status-pending">
+                        <select class="task-status status-pending" aria-label="Estado de Conectar API del clima">
                             <option value="Pendiente" selected>Pendiente</option>
                             <option value="En progreso">En progreso</option>
                             <option value="Importante">Importante</option>
@@ -109,17 +113,17 @@
                     <div class="task-card-footer">
                         <span class="task-date">📅 2026-11-12</span>
                         <div class="task-card-actions">
-                            <button type="button" class="done-button btn btn-success" title="Mark As Done">Mark As Done</button>
-                            <button type="button" class="delete-button delete-btn" title="Delete">Delete</button>
+                            <button type="button" class="done-button btn btn-success" title="Marcar como hecha">Mark As Done</button>
+                            <button type="button" class="delete-button delete-btn" title="Mover a la papelera">Delete</button>
                         </div>
                     </div>
                 </div>
                 <!-- Tarjeta de tarea 5 -->
-                <div class="task-card card" data-task-id="5">
+                <div class="task-card card" data-task-id="5" role="listitem">
                     <div class="task-card-header">
-                        <input type="checkbox" class="task-checkbox" disabled checked>
+                        <input type="checkbox" class="task-checkbox" disabled checked aria-label="Tarea completada">
                         <span class="task-name completed">Crear repositorio GitHub</span>
-                        <select class="task-status status-done">
+                        <select class="task-status status-done" aria-label="Estado de Crear repositorio GitHub">
                             <option value="DONE" disabled selected>DONE</option>
                             <option value="Pendiente">Pendiente</option>
                             <option value="En progreso">En progreso</option>
@@ -130,8 +134,8 @@
                     <div class="task-card-footer">
                         <span class="task-date">📅 2026-11-03</span>
                         <div class="task-card-actions">
-                            <button type="button" class="done-button btn btn-success" title="Mark As Done">Mark As Done</button>
-                            <button type="button" class="delete-button delete-btn" title="Delete">Delete</button>
+                            <button type="button" class="done-button btn btn-success" title="Reabrir tarea">Reabrir</button>
+                            <button type="button" class="delete-button delete-btn" title="Mover a la papelera">Delete</button>
                         </div>
                     </div>
                 </div>
@@ -139,38 +143,38 @@
             <div class="new-task-container">
                 <button class="new-task-btn" type="button" data-bs-toggle="collapse" data-bs-target="#newTaskForm" aria-expanded="false" aria-controls="newTaskForm">
                     <span>Nueva tarea</span>
-                    <span class="plus-icon">+</span>
+                    <span class="plus-icon" aria-hidden="true">+</span>
                 </button>
                 <div class="collapse" id="newTaskForm">
-                    <div id="formAlert" class="alert alert-danger d-none" role="alert">
+                    <div id="formAlert" class="alert alert-danger d-none" role="alert" aria-live="assertive">
                         Por favor completa todos los campos requeridos.
                     </div>
-                    <form class="new-task-form">
-                    <label>Nombre de la tarea</label>
-                    <input type="text" id="taskName" required>
-                    <label>Contenido</label>
-                    <textarea id="taskDesc" rows="2" required></textarea>
-                    <label>Estado</label>
-                    <select id="taskStatus">
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="En progreso">En progreso</option>
-                        <option value="Importante">Importante</option>
-                    </select>
-                    <label>Fecha de entrega</label>
-                    <input type="date" id="taskDate" required>
-                    <div class="form-actions">
-                        <button type="button" id="addTaskBtn">Agregar</button>
-                        <button type="button" id="cancelTaskBtn">Cancelar</button>
-                    </div>
-                </form>
+                    <form class="new-task-form" novalidate>
+                        <label for="taskName">Nombre de la tarea</label>
+                        <input type="text" id="taskName" name="taskName" maxlength="120" autocomplete="off" required>
+                        <label for="taskDesc">Contenido</label>
+                        <textarea id="taskDesc" name="taskDesc" rows="2" maxlength="500" autocomplete="off" required></textarea>
+                        <label for="taskStatus">Estado</label>
+                        <select id="taskStatus" name="taskStatus">
+                            <option value="Pendiente">Pendiente</option>
+                            <option value="En progreso">En progreso</option>
+                            <option value="Importante">Importante</option>
+                        </select>
+                        <label for="taskDate">Fecha de entrega</label>
+                        <input type="date" id="taskDate" name="taskDate" aria-describedby="taskDateHelp" required>
+                        <p id="taskDateHelp" class="win-hint">No se permiten fechas pasadas.</p>
+                        <div class="form-actions">
+                            <button type="button" id="addTaskBtn">Agregar</button>
+                            <button type="button" id="cancelTaskBtn">Cancelar</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </section>
 
         <!-- PANEL CENTRAL: WIDGETS -->
-        <section class="widgets-panel">
-            <div class="widget quote-widget"> 
-                <!-- quote api -->
+        <section class="widgets-panel" aria-label="Widgets">
+            <div class="widget quote-widget">
                 <p class="quote-text" id="dailyQuote">"---"</p>
                 <p class="quote-author" id="quoteAuthor">- author</p>
             </div>
@@ -178,52 +182,159 @@
             <div class="info-widgets">
                 <div class="widget weather-widget">
                     <h3>Clima</h3>
-                    <div class="weather-icon" id="weatherIcon">❄️</div>
-                    <div class="weather-temp" id="weatherTemp">10°C</div>
-                    <div class="weather-location" id="weatherLocation">Ubicación aproximada</div>
+                    <div class="win-progress" id="weatherProgress" role="progressbar" aria-label="Cargando clima" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <div class="win-progress-bar" id="weatherProgressBar"></div>
+                    </div>
+                    <div class="weather-icon" id="weatherIcon" aria-hidden="true">❄️</div>
+                    <div class="weather-temp" id="weatherTemp" aria-live="polite">--°C</div>
+                    <div class="weather-location" id="weatherLocation" aria-live="polite">Cargando ubicación…</div>
                 </div>
 
                 <div class="widget clock-widget">
                     <h3>Reloj</h3>
                     <div class="clock-display" id="clockDisplay">00:00:00</div>
                     <div class="clock-actions">
-                        <button class="clock-action-btn">️ Temporizador</button>
-                        <button class="clock-action-btn">⏰ Alarmas</button>
+                        <button class="clock-action-btn" type="button" id="timerBtn" title="Abrir temporizador">⏱️ Temporizador</button>
+                        <button class="clock-action-btn" type="button" id="alarmsBtn" title="Abrir alarmas">⏰ Alarmas</button>
                     </div>
                 </div>
             </div>
 
-                        <div class="widget calendar-panel">
+            <div class="widget calendar-panel">
                 <h3>Calendario</h3>
-                <div id="calendar"></div>
+                <div id="calendar" aria-label="Calendario de eventos"></div>
                 <div class="calendar-actions">
-                    <button class="calendar-btn" id="addEventBtn">+ Agregar evento</button>
-                    <button class="calendar-btn" id="todayBtn">Hoy</button>
-                    <button class="calendar-btn" id="monthBtn">Mes</button>
-                    <button class="calendar-btn" id="weekBtn">Semana</button>
-                    <button class="calendar-btn" id="upcomingBtn">Eventos próximos</button>
+                    <button class="calendar-btn" type="button" id="addEventBtn">+ Agregar evento</button>
+                    <button class="calendar-btn" type="button" id="todayBtn">Hoy</button>
+                    <button class="calendar-btn" type="button" id="monthBtn">Mes</button>
+                    <button class="calendar-btn" type="button" id="weekBtn">Semana</button>
+                    <button class="calendar-btn" type="button" id="upcomingBtn">Eventos próximos</button>
                 </div>
             </div>
-</section>
+        </section>
 
         <!-- DOCK DERECHO -->
-        <aside class="dock">
-            <button class="dock-btn" title="Filtros">🔽</button>
-            <button class="dock-btn" title="Buscar">🔍</button>
-            <button class="dock-btn" title="compartir">▶️</button>
-            <button class="dock-btn" title="Estadísticas">📊</button>
+        <aside class="dock" aria-label="Accesos rápidos">
+            <button class="dock-btn" type="button" data-coming-soon="Filtros" title="Filtros">🔽</button>
+            <button class="dock-btn" type="button" data-coming-soon="Buscar" title="Buscar">🔍</button>
+            <button class="dock-btn" type="button" data-coming-soon="Compartir" title="Compartir">▶️</button>
+            <button class="dock-btn" type="button" data-coming-soon="Estadísticas" title="Estadísticas">📊</button>
+            <button class="dock-btn recycle-dock is-empty" type="button" id="recycleBinBtn" title="Papelera de reciclaje" aria-label="Abrir papelera de reciclaje (vacía)">
+                <span class="recycle-glyph" aria-hidden="true">🗑️</span>
+                <span class="recycle-badge" id="recycleBadge" hidden>0</span>
+            </button>
         </aside>
     </main>
 
-  <footer class="footer-grid">
-    <div class="footer-column" id="footerLeft">
-        <!-- Columna izquierda vacía (inforamcion) -->
-    </div>
-    <div class="footer-column" id="footerRight">
-        <!-- Columna derecha vacía (lista de redes sociaeles) -->
-    </div>
-</footer>
+    <footer class="footer-grid">
+        <div class="footer-column" id="footerLeft">
+            <!-- Columna izquierda vacía (información) -->
+        </div>
+        <div class="footer-column" id="footerRight">
+            <!-- Columna derecha vacía (lista de redes sociales) -->
+        </div>
+    </footer>
 
-    
+    <!-- ============ VENTANA: PAPELERA DE RECICLAJE ============ -->
+    <div class="win-overlay" id="recycleBinOverlay" data-window hidden>
+        <div class="win-window win-window-lg" role="dialog" aria-modal="true" aria-labelledby="recycleBinTitle">
+            <div class="win-titlebar">
+                <span id="recycleBinTitle">🗑️ Papelera de reciclaje</span>
+                <button class="win-titlebar-btn" type="button" data-close-window aria-label="Cerrar papelera">✕</button>
+            </div>
+            <div class="win-body">
+                <div class="win-toolbar">
+                    <button type="button" id="recycleRestoreBtn" disabled>Restaurar</button>
+                    <button type="button" id="recyclePurgeBtn" disabled>Eliminar permanentemente</button>
+                    <button type="button" id="recycleEmptyBtn" disabled>Vaciar papelera</button>
+                </div>
+                <div class="recycle-list" id="recycleList" role="listbox" aria-label="Tareas eliminadas"></div>
+                <div class="recycle-footer">
+                    <span id="recycleCount">0 elementos</span>
+                    <label for="recycleAutoDays">Auto-limpiar:</label>
+                    <select id="recycleAutoDays">
+                        <option value="7">7 días</option>
+                        <option value="30" selected>30 días</option>
+                        <option value="90">90 días</option>
+                        <option value="0">Nunca</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ VENTANA: NUEVO EVENTO ============ -->
+    <div class="win-overlay" id="eventOverlay" data-window hidden>
+        <div class="win-window win-window-md" role="dialog" aria-modal="true" aria-labelledby="eventTitle">
+            <div class="win-titlebar">
+                <span id="eventTitle">📅 Nuevo evento</span>
+                <button class="win-titlebar-btn" type="button" data-close-window aria-label="Cerrar evento">✕</button>
+            </div>
+            <div class="win-body">
+                <form id="eventForm" class="win-form">
+                    <label for="eventName">Título del evento</label>
+                    <input type="text" id="eventName" maxlength="100" autocomplete="off" required>
+                    <label for="eventDate">Fecha</label>
+                    <input type="date" id="eventDate" required>
+                    <label for="eventTime">Hora (opcional)</label>
+                    <input type="time" id="eventTime">
+                    <p class="win-hint">No se permiten fechas ni horas pasadas.</p>
+                    <div class="form-actions">
+                        <button type="submit">Guardar</button>
+                        <button type="button" data-close-window>Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ VENTANA: ALARMAS ============ -->
+    <div class="win-overlay" id="alarmsOverlay" data-window hidden>
+        <div class="win-window win-window-md" role="dialog" aria-modal="true" aria-labelledby="alarmsTitle">
+            <div class="win-titlebar">
+                <span id="alarmsTitle">⏰ Alarmas</span>
+                <button class="win-titlebar-btn" type="button" data-close-window aria-label="Cerrar alarmas">✕</button>
+            </div>
+            <div class="win-body">
+                <form id="alarmForm" class="win-form">
+                    <label for="alarmLabel">Etiqueta</label>
+                    <input type="text" id="alarmLabel" maxlength="60" placeholder="Ej. Reunión" autocomplete="off">
+                    <label for="alarmDate">Fecha</label>
+                    <input type="date" id="alarmDate" required>
+                    <label for="alarmTime">Hora</label>
+                    <input type="time" id="alarmTime" required>
+                    <p class="win-hint">No se permiten alarmas en el pasado.</p>
+                    <div class="form-actions">
+                        <button type="submit">Agregar alarma</button>
+                    </div>
+                </form>
+                <div class="win-separator" aria-hidden="true"></div>
+                <ul id="alarmList" class="alarm-list" aria-label="Alarmas programadas"></ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ VENTANA: TEMPORIZADOR ============ -->
+    <div class="win-overlay" id="timerOverlay" data-window hidden>
+        <div class="win-window win-window-sm" role="dialog" aria-modal="true" aria-labelledby="timerTitle">
+            <div class="win-titlebar">
+                <span id="timerTitle">⏱️ Temporizador</span>
+                <button class="win-titlebar-btn" type="button" data-close-window aria-label="Cerrar temporizador">✕</button>
+            </div>
+            <div class="win-body">
+                <div class="timer-display" id="timerDisplay" role="timer" aria-live="off">00:00</div>
+                <div class="win-form">
+                    <label for="timerMinutes">Minutos (1 a 180)</label>
+                    <input type="number" id="timerMinutes" min="1" max="180" step="1" value="5" inputmode="numeric">
+                    <div class="form-actions">
+                        <button type="button" id="timerStartBtn">Iniciar</button>
+                        <button type="button" id="timerPauseBtn" disabled>Pausar</button>
+                        <button type="button" id="timerResetBtn">Reiniciar</button>
+                    </div>
+                </div>
+                <p class="win-hint" id="timerHint">El temporizador sigue funcionando si cierras esta ventana.</p>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

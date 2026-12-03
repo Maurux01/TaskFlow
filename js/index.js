@@ -2,409 +2,2008 @@
 // Sprint 1 - Tarea 3: validación del formulario
 // Sprint 2 - Tareas 4, 5 y 6: creación, estados y eliminación de tareas
 // Sprint 3 - Tarea 7: actualización del estado a DONE (único control de "hecho")
-// Integración de APIs (reloj, clima, frase del día y calendario), antes en api.js.
+// Integración de APIs y componentes Win98 (diálogos, toasts, papelera, alarmas y temporizador).
 
-// ============================================================
-// APIs y widgets (reloj, clima, frase del día, calendario)
-// ============================================================
+(function () {
+    'use strict';
 
-// ---------- Reloj ----------
-function initClock() {
-    const el = document.getElementById('clockDisplay');
-    if (!el) return;
+    // ============================================================
+    // Componentes de interfaz Win98 (MessageBox, toasts, sonido,
+    // notificaciones). Todo vive en este archivo a pedido del proyecto.
+    // ============================================================
 
-    const tick = () => {
-        el.textContent = new Date().toLocaleTimeString('es-CO', { hour12: false });
+    const SOUND_KEY = 'taskFlowSoundMuted';
+    const MSG_ICONS = {
+        info: 'ℹ️',
+        warning: '⚠️',
+        error: '❌',
+        question: '❓',
+        success: '✅'
+    };
+    const TOAST_TITLES = {
+        info: 'Aviso',
+        warning: 'Atención',
+        error: 'Error',
+        success: 'Listo'
     };
 
-    tick();
-    setInterval(tick, 1000);
-}
+    let dialogZIndex = 10000;
+    let audioContext = null;
 
-// ---------- Clima (Open-Meteo) ----------
-const WEATHER_CODES = {
-    0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️', 45: '🌫️', 48: '🌫️',
-    51: '🌦️', 53: '🌦️', 55: '🌧️', 61: '🌧️', 63: '🌧️', 65: '🌧️',
-    71: '🌨️', 73: '🌨️', 75: '🌨️', 80: '🌦️', 81: '🌧️', 82: '🌧️',
-    95: '⛈️', 96: '⛈️', 99: '⛈️'
-};
-
-async function loadWeather(lat, lon) {
-    try {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`;
-        const res = await fetch(url);
-        const data = await res.json();
-        const current = data.current;
-
-        const tempEl = document.getElementById('weatherTemp');
-        const iconEl = document.getElementById('weatherIcon');
-        const locationEl = document.getElementById('weatherLocation');
-
-        if (tempEl) tempEl.textContent = `${Math.round(current.temperature_2m)}°C`;
-        if (iconEl) iconEl.textContent = WEATHER_CODES[current.weather_code] || '🌡️';
-        if (locationEl) locationEl.textContent = 'Ubicación actual';
-    } catch (error) {
-        console.error('Error clima:', error);
-        const locationEl = document.getElementById('weatherLocation');
-        if (locationEl) locationEl.textContent = 'Sin conexión';
+    function getFocusableElements(container) {
+        return Array.from(container.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter(function (element) {
+            return element.offsetParent !== null;
+        });
     }
-}
 
-function initWeather() {
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-            (position) => loadWeather(position.coords.latitude, position.coords.longitude),
-            () => loadWeather(4.711, -74.0721)
-        );
-    } else {
-        loadWeather(4.711, -74.0721);
-    }
-}
+    function trapFocus(event, container) {
+        const focusable = getFocusableElements(container);
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
 
-// ---------- Frase del día (lista local en español) ----------
-const SPANISH_QUOTES = [
-    { text: 'El único modo de hacer un gran trabajo es amar lo que haces.', author: 'Steve Jobs' },
-    { text: 'La vida es lo que pasa mientras estás ocupado haciendo otros planes.', author: 'John Lennon' },
-    { text: 'No cuentes los días, haz que los días cuenten.', author: 'Muhammad Ali' },
-    { text: 'El éxito es la suma de pequeños esfuerzos repetidos día tras día.', author: 'Robert Collier' },
-    { text: 'Cree en ti mismo y todo será posible.', author: 'Anónimo' },
-    { text: 'La disciplina es el puente entre metas y logros.', author: 'Jim Rohn' },
-    { text: 'No hay caminos fáciles, solo pasos firmes.', author: 'Anónimo' },
-    { text: 'La constancia vence lo que la dicha no alcanza.', author: 'Refrán' }
-];
-
-function loadQuote() {
-    try {
-        const now = new Date();
-        const start = new Date(now.getFullYear(), 0, 0);
-        const day = Math.floor((now - start) / (1000 * 60 * 60 * 24));
-        const quote = SPANISH_QUOTES[day % SPANISH_QUOTES.length];
-
-        const quoteEl = document.getElementById('dailyQuote');
-        const authorEl = document.getElementById('quoteAuthor');
-
-        if (quoteEl) quoteEl.textContent = `“${quote.text}”`;
-        if (authorEl) authorEl.textContent = `- ${quote.author}`;
-    } catch (error) {
-        console.error('Error frase:', error);
-    }
-}
-
-// ---------- Calendario (FullCalendar + localStorage) ----------
-const EVENTS_KEY = 'taskFlowEvents';
-
-function getEvents() {
-    try {
-        return JSON.parse(localStorage.getItem(EVENTS_KEY)) || [];
-    } catch (error) {
-        return [];
-    }
-}
-
-function saveEvents(events) {
-    try {
-        localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
-    } catch (error) {
-        console.warn('No se pudieron guardar los eventos:', error);
-    }
-}
-
-let calendar = null;
-
-function initCalendar() {
-    const el = document.getElementById('calendar');
-    if (!el || !window.FullCalendar) return;
-
-    calendar = new FullCalendar.Calendar(el, {
-        initialView: 'dayGridMonth',
-        locale: 'es',
-        headerToolbar: {
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek'
-        },
-        events: getEvents(),
-        eventClick: function (info) {
-            if (confirm(`¿Eliminar el evento "${info.event.title}"?`)) {
-                const remaining = getEvents().filter(function (event) {
-                    return String(event.id) !== String(info.event.id);
-                });
-                saveEvents(remaining);
-                info.event.remove();
-            }
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
         }
-    });
-
-    calendar.render();
-}
-
-function showUpcoming() {
-    const events = getEvents()
-        .slice()
-        .sort((a, b) => String(a.start).localeCompare(String(b.start)));
-    const today = new Date().toISOString().slice(0, 10);
-    const upcoming = events.filter((event) => String(event.start) >= today).slice(0, 5);
-
-    if (upcoming.length === 0) {
-        alert('No hay eventos próximos.');
-        return;
     }
 
-    alert(upcoming.map((event) => `${event.start} - ${event.title}`).join('\n'));
-}
-
-function addEvent() {
-    const title = prompt('Título del evento:');
-    if (!title) return;
-
-    const date = prompt('Fecha (YYYY-MM-DD):', new Date().toISOString().slice(0, 10));
-    if (!date) return;
-
-    const event = { id: String(Date.now()), title: title, start: date, allDay: true };
-    const events = getEvents();
-    events.push(event);
-    saveEvents(events);
-
-    if (calendar) calendar.addEvent(event);
-}
-
-// ============================================================
-// Formulario y TaskManager
-// ============================================================
-
-// Identificar los campos del formulario
-const taskNameInput = document.querySelector('#taskName');
-const taskDescInput = document.querySelector('#taskDesc');
-const taskStatusInput = document.querySelector('#taskStatus');
-const taskDateInput = document.querySelector('#taskDate');
-
-// Instancia de TaskManager (Sprint 2 - Tarea 4)
-const taskManager = new TaskManager();
-console.log(taskManager.tasks);
-
-// Función de validación (Sprint 1 - Tarea 3)
-function validFormFieldInput(data) {
-    // Si no se pasan datos, se leen del formulario
-    if (!data) {
-        data = {
-            name: taskNameInput ? taskNameInput.value : '',
-            description: taskDescInput ? taskDescInput.value : '',
-            status: taskStatusInput ? taskStatusInput.value : '',
-            date: taskDateInput ? taskDateInput.value : ''
-        };
+    function isSoundMuted() {
+        try {
+            return localStorage.getItem(SOUND_KEY) === '1';
+        } catch (e) {
+            return false;
+        }
     }
 
-    // Soportar también las claves por id del input
-    const name = String(data.name || data.taskName || '').trim();
-    const description = String(data.description || data.taskDesc || data.taskDescription || '').trim();
-    const status = String(data.status || data.taskStatus || '').trim();
-    const date = String(data.date || data.taskDate || '').trim();
-
-    // Comprobar los datos ingresados
-    console.log('name: ' + name);
-    console.log('description: ' + description);
-    console.log('status: ' + status);
-    console.log('date: ' + date);
-
-    let isValid = true;
-
-    // Nombre no puede estar vacío
-    if (name === '') {
-        isValid = false;
-    }
-    // Descripción no puede estar vacía
-    if (description === '') {
-        isValid = false;
-    }
-    // Estado debe tener una opción seleccionada
-    if (status === '') {
-        isValid = false;
-    }
-    // Fecha de entrega debe contener una fecha válida
-    if (date === '' || isNaN(Date.parse(date))) {
-        isValid = false;
+    function setSoundMuted(muted) {
+        try {
+            localStorage.setItem(SOUND_KEY, muted ? '1' : '0');
+        } catch (e) {
+            // Sin localStorage: solo afecta a esta sesión.
+        }
     }
 
-    return isValid;
-}
+    function playDing() {
+        if (isSoundMuted()) return;
+        try {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtor) return;
 
-document.addEventListener('DOMContentLoaded', function () {
-    // ---------- Inicio de APIs y widgets ----------
-    initClock();
-    initWeather();
-    loadQuote();
-    initCalendar();
+            if (!audioContext) audioContext = new AudioCtor();
+            if (audioContext.state === 'suspended') audioContext.resume();
 
-    const addEventBtn = document.getElementById('addEventBtn');
-    if (addEventBtn) addEventBtn.addEventListener('click', addEvent);
+            const now = audioContext.currentTime;
+            [880, 1174.66].forEach(function (frequency, index) {
+                const start = now + (index * 0.12);
+                const oscillator = audioContext.createOscillator();
+                const gain = audioContext.createGain();
 
-    const todayBtn = document.getElementById('todayBtn');
-    if (todayBtn) todayBtn.addEventListener('click', () => { if (calendar) calendar.today(); });
+                oscillator.type = 'sine';
+                oscillator.frequency.value = frequency;
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(0.16, start + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
 
-    const monthBtn = document.getElementById('monthBtn');
-    if (monthBtn) monthBtn.addEventListener('click', () => { if (calendar) calendar.changeView('dayGridMonth'); });
+                oscillator.connect(gain);
+                gain.connect(audioContext.destination);
+                oscillator.start(start);
+                oscillator.stop(start + 0.3);
+            });
+        } catch (e) {
+            // El navegador puede bloquear el audio; no se interrumpe la UI.
+        }
+    }
 
-    const weekBtn = document.getElementById('weekBtn');
-    if (weekBtn) weekBtn.addEventListener('click', () => { if (calendar) calendar.changeView('timeGridWeek'); });
+    function messageBox(options) {
+        const config = Object.assign({
+            title: 'TaskFlow',
+            message: '',
+            icon: 'info',
+            buttons: null,
+            defaultButton: null
+        }, options || {});
 
-    const upcomingBtn = document.getElementById('upcomingBtn');
-    if (upcomingBtn) upcomingBtn.addEventListener('click', showUpcoming);
+        const buttons = Array.isArray(config.buttons) && config.buttons.length
+            ? config.buttons
+            : [{ id: 'ok', label: 'Aceptar', primary: true }];
 
-    // ---------- Inicio de tareas ----------
+        return new Promise(function (resolve) {
+            const previousFocus = document.activeElement;
+            const overlay = document.createElement('div');
+            overlay.className = 'win-overlay win-dialog-overlay';
+            overlay.style.zIndex = String(dialogZIndex++);
+
+            const dialog = document.createElement('div');
+            dialog.className = 'win-window win-dialog';
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+
+            const titleId = 'win-dialog-title-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+            const messageId = 'win-dialog-message-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+            dialog.setAttribute('aria-labelledby', titleId);
+            dialog.setAttribute('aria-describedby', messageId);
+
+            const titlebar = document.createElement('div');
+            titlebar.className = 'win-titlebar';
+
+            const title = document.createElement('span');
+            title.id = titleId;
+            title.textContent = config.title;
+
+            const closeButton = document.createElement('button');
+            closeButton.type = 'button';
+            closeButton.className = 'win-titlebar-btn';
+            closeButton.setAttribute('aria-label', 'Cerrar');
+            closeButton.textContent = '✕';
+
+            titlebar.appendChild(title);
+            titlebar.appendChild(closeButton);
+
+            const body = document.createElement('div');
+            body.className = 'win-dialog-body';
+
+            const icon = document.createElement('span');
+            icon.className = 'win-dialog-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = MSG_ICONS[config.icon] || MSG_ICONS.info;
+
+            const message = document.createElement('p');
+            message.className = 'win-dialog-message';
+            message.id = messageId;
+            message.textContent = String(config.message || '');
+
+            body.appendChild(icon);
+            body.appendChild(message);
+
+            const buttonRow = document.createElement('div');
+            buttonRow.className = 'win-dialog-buttons';
+
+            let defaultButton = null;
+            buttons.forEach(function (buttonConfig) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'win-dialog-btn' + (buttonConfig.primary ? ' primary' : '');
+                button.textContent = buttonConfig.label;
+                button.dataset.result = buttonConfig.id;
+                if (
+                    (config.defaultButton && buttonConfig.id === config.defaultButton) ||
+                    (!defaultButton && buttonConfig.primary)
+                ) {
+                    defaultButton = button;
+                }
+                button.addEventListener('click', function () {
+                    finish(buttonConfig.id);
+                });
+                buttonRow.appendChild(button);
+            });
+
+            if (!defaultButton) defaultButton = buttonRow.querySelector('button');
+
+            dialog.appendChild(titlebar);
+            dialog.appendChild(body);
+            dialog.appendChild(buttonRow);
+            overlay.appendChild(dialog);
+
+            function finish(result) {
+                overlay.remove();
+                if (previousFocus && typeof previousFocus.focus === 'function') {
+                    previousFocus.focus();
+                }
+                resolve(result);
+            }
+
+            closeButton.addEventListener('click', function () {
+                finish('cancel');
+            });
+
+            overlay.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    finish('cancel');
+                    return;
+                }
+                if (event.key === 'Enter' && event.target.tagName !== 'BUTTON') {
+                    event.preventDefault();
+                    if (defaultButton) defaultButton.click();
+                    return;
+                }
+                if (event.key === 'Tab') {
+                    trapFocus(event, dialog);
+                }
+            });
+
+            document.body.appendChild(overlay);
+            if (defaultButton) defaultButton.focus();
+        });
+    }
+
+    function winAlert(message, options) {
+        const config = Object.assign({ icon: 'info', title: 'TaskFlow' }, options || {});
+        return messageBox({
+            title: config.title,
+            message: message,
+            icon: config.icon,
+            buttons: [{ id: 'ok', label: config.okLabel || 'Aceptar', primary: true }]
+        }).then(function () {
+            return undefined;
+        });
+    }
+
+    function winConfirm(message, options) {
+        const config = Object.assign({ icon: 'question', title: 'TaskFlow' }, options || {});
+        return messageBox({
+            title: config.title,
+            message: message,
+            icon: config.icon,
+            buttons: [
+                { id: 'yes', label: config.okLabel || 'Sí', primary: true },
+                { id: 'no', label: config.cancelLabel || 'No' }
+            ],
+            defaultButton: 'yes'
+        }).then(function (result) {
+            return result === 'yes';
+        });
+    }
+
+    function winToast(message, type, title) {
+        const kind = TOAST_TITLES[type] ? type : 'info';
+        let container = document.getElementById('win98ToastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'win98ToastContainer';
+            container.setAttribute('aria-live', 'polite');
+            container.setAttribute('aria-atomic', 'false');
+            document.body.appendChild(container);
+        }
+
+        while (container.children.length >= 4) {
+            container.removeChild(container.firstElementChild);
+        }
+
+        const toastEl = document.createElement('div');
+        toastEl.className = 'win98-toast toast-' + kind;
+        toastEl.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+
+        const titlebar = document.createElement('div');
+        titlebar.className = 'win98-toast-titlebar';
+
+        const titleText = document.createElement('span');
+        titleText.textContent = (MSG_ICONS[kind] || MSG_ICONS.info) + ' ' + (title || TOAST_TITLES[kind]);
+
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'win-titlebar-btn';
+        closeButton.setAttribute('aria-label', 'Cerrar aviso');
+        closeButton.textContent = '✕';
+
+        titlebar.appendChild(titleText);
+        titlebar.appendChild(closeButton);
+
+        const body = document.createElement('p');
+        body.className = 'win98-toast-body';
+        body.textContent = String(message == null ? '' : message);
+
+        toastEl.appendChild(titlebar);
+        toastEl.appendChild(body);
+        container.appendChild(toastEl);
+
+        let removeTimer = null;
+        function removeToast() {
+            if (removeTimer) window.clearTimeout(removeTimer);
+            toastEl.classList.remove('is-visible');
+            toastEl.classList.add('is-leaving');
+            window.setTimeout(function () {
+                toastEl.remove();
+            }, 220);
+        }
+
+        closeButton.addEventListener('click', removeToast);
+        window.requestAnimationFrame(function () {
+            toastEl.classList.add('is-visible');
+        });
+
+        removeTimer = window.setTimeout(removeToast, kind === 'error' ? 6500 : 4200);
+        return toastEl;
+    }
+
+    async function ensureNotificationPermission() {
+        if (!('Notification' in window)) {
+            await winAlert('Tu navegador no admite notificaciones. Se usarán avisos dentro de la app.', {
+                icon: 'warning',
+                title: 'Notificaciones'
+            });
+            return 'unsupported';
+        }
+
+        if (Notification.permission === 'granted') return 'granted';
+
+        if (Notification.permission === 'denied') {
+            await winAlert('Las notificaciones están bloqueadas en este navegador. TaskFlow usará avisos dentro de la app. Puedes habilitarlas desde los ajustes del sitio.', {
+                icon: 'warning',
+                title: 'Notificaciones bloqueadas'
+            });
+            return 'denied';
+        }
+
+        const accepted = await winConfirm('¿Quieres que TaskFlow te avise de tareas próximas a vencer y de tus alarmas? Puedes cambiar esto cuando quieras.', {
+            icon: 'question',
+            title: 'Activar notificaciones',
+            okLabel: 'Sí, activar',
+            cancelLabel: 'Ahora no'
+        });
+
+        if (!accepted) return 'default';
+
+        try {
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                winToast('No se activaron las notificaciones. Seguirán apareciendo avisos dentro de la app.', 'info', 'Notificaciones');
+            }
+            return permission;
+        } catch (e) {
+            return 'default';
+        }
+    }
+
+    function sendBrowserNotification(title, body, options) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+
+        const config = Object.assign({}, options || {});
+        try {
+            const notification = new Notification(title, {
+                body: body,
+                icon: config.icon || 'assets/logo.png',
+                tag: config.tag || undefined
+            });
+            notification.onclick = function () {
+                window.focus();
+                notification.close();
+            };
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    const Win98UI = {
+        messageBox: messageBox,
+        alert: winAlert,
+        confirm: winConfirm,
+        toast: winToast,
+        playDing: playDing,
+        isSoundMuted: isSoundMuted,
+        setSoundMuted: setSoundMuted,
+        ensureNotificationPermission: ensureNotificationPermission,
+        sendBrowserNotification: sendBrowserNotification
+    };
+
+    // ============================================================
+    // Constantes y estado general
+    // ============================================================
+
+    const EVENTS_KEY = 'taskFlowEvents';
+    const ALARMS_KEY = 'taskFlowAlarms';
+    const TIMER_KEY = 'taskFlowTimer';
+    const NOTIFIED_KEY = 'taskFlowNotifiedTasks';
+    const NOTIFY_ASKED_KEY = 'taskFlowNotifyPermissionAsked';
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    const taskManager = new TaskManager();
+    const recycleBin = new RecycleBin();
+
+    let calendar = null;
+    let weatherErrorShown = false;
+    let timerExpiredOnLoad = false;
+
+    const alarms = [];
+    const timerState = {
+        running: false,
+        endAt: null,
+        remaining: 0,
+        duration: 0
+    };
+
+    const taskNameInput = document.querySelector('#taskName');
+    const taskDescInput = document.querySelector('#taskDesc');
+    const taskStatusInput = document.querySelector('#taskStatus');
+    const taskDateInput = document.querySelector('#taskDate');
     const taskList = document.querySelector('#taskList');
+    const formAlert = document.querySelector('#formAlert');
+    const newTaskCollapse = document.querySelector('#newTaskForm');
+    const addTaskBtn = document.querySelector('#addTaskBtn');
+    const cancelTaskBtn = document.querySelector('#cancelTaskBtn');
 
-    // Recuperar tareas guardadas. Si no hay ninguna, usar las tarjetas de ejemplo del HTML.
-    const hadStoredTasks = taskManager.load();
-    if (!hadStoredTasks && taskList) {
-        taskManager.seedFromStaticCards(Array.from(taskList.querySelectorAll('.task-card')));
-        taskManager.save();
+    const recycleBinBtn = document.querySelector('#recycleBinBtn');
+    const recycleBadge = document.querySelector('#recycleBadge');
+    const recycleBinOverlay = document.querySelector('#recycleBinOverlay');
+    const recycleList = document.querySelector('#recycleList');
+    const recycleCount = document.querySelector('#recycleCount');
+    const recycleRestoreBtn = document.querySelector('#recycleRestoreBtn');
+    const recyclePurgeBtn = document.querySelector('#recyclePurgeBtn');
+    const recycleEmptyBtn = document.querySelector('#recycleEmptyBtn');
+    const recycleAutoDays = document.querySelector('#recycleAutoDays');
+
+    const eventOverlay = document.querySelector('#eventOverlay');
+    const eventForm = document.querySelector('#eventForm');
+    const eventNameInput = document.querySelector('#eventName');
+    const eventDateInput = document.querySelector('#eventDate');
+    const eventTimeInput = document.querySelector('#eventTime');
+
+    const alarmsOverlay = document.querySelector('#alarmsOverlay');
+    const alarmForm = document.querySelector('#alarmForm');
+    const alarmLabelInput = document.querySelector('#alarmLabel');
+    const alarmDateInput = document.querySelector('#alarmDate');
+    const alarmTimeInput = document.querySelector('#alarmTime');
+    const alarmList = document.querySelector('#alarmList');
+
+    const timerOverlay = document.querySelector('#timerOverlay');
+    const timerDisplay = document.querySelector('#timerDisplay');
+    const timerMinutesInput = document.querySelector('#timerMinutes');
+    const timerStartBtn = document.querySelector('#timerStartBtn');
+    const timerPauseBtn = document.querySelector('#timerPauseBtn');
+    const timerResetBtn = document.querySelector('#timerResetBtn');
+
+    const notifyBtn = document.querySelector('#notifyBtn');
+    const soundToggleBtn = document.querySelector('#soundToggleBtn');
+    const settingsBtn = document.querySelector('#settingsBtn');
+    const recycleSelectedId = { value: null };
+
+    // ============================================================
+    // Utilidades de fecha
+    // ============================================================
+
+    function diffFromToday(dateValue) {
+        const parsed = parseLocalDateISO(dateValue);
+        if (!parsed) return null;
+        const today = parseLocalDateISO(localDateISO());
+        return Math.round((parsed.getTime() - today.getTime()) / DAY_MS);
     }
-    taskManager.render();
 
-    if (taskList) {
-        // Sprint 3 - Tarea 7: un único EventListener de click sobre la lista de tareas
-        taskList.addEventListener('click', function (event) {
-            const target = event.target;
-            if (!target || !target.closest) return;
+    function formatDeletedAt(value) {
+        const parsed = new Date(value);
+        if (Number.isNaN(parsed.getTime())) return 'Fecha desconocida';
+        return parsed.toLocaleString('es-CO', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
 
-            // Sprint 2 - Tarea 6 (Paso 3): eliminar la tarea seleccionada
-            const deleteButton = target.closest('.delete-button');
-            if (deleteButton) {
-                const parentTask = deleteButton.closest('[data-task-id]');
-                if (!parentTask) return;
+    function formatTimer(totalMs) {
+        const totalSeconds = Math.max(0, Math.ceil(totalMs / 1000));
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        const pad = function (value) {
+            return String(value).padStart(2, '0');
+        };
+        return hours > 0
+            ? `${hours}:${pad(minutes)}:${pad(seconds)}`
+            : `${pad(minutes)}:${pad(seconds)}`;
+    }
 
-                const taskId = Number(parentTask.dataset.taskId);
-                if (Number.isNaN(taskId)) return;
+    // ============================================================
+    // Ventanas Win98 reutilizables
+    // ============================================================
 
-                taskManager.deleteTask(taskId);
-                taskManager.save();
-                taskManager.render();
+    const returnFocusMap = new WeakMap();
+
+    function openWindow(overlay, focusSelector) {
+        if (!overlay) return;
+        returnFocusMap.set(overlay, document.activeElement);
+        overlay.hidden = false;
+
+        const target = focusSelector
+            ? overlay.querySelector(focusSelector)
+            : overlay.querySelector('button, input, select, textarea, a[href]');
+        if (target) {
+            window.setTimeout(function () {
+                target.focus();
+            }, 0);
+        }
+    }
+
+    function closeWindow(overlay) {
+        if (!overlay) return;
+        overlay.hidden = true;
+        const previous = returnFocusMap.get(overlay);
+        if (previous && typeof previous.focus === 'function') {
+            previous.focus();
+        }
+    }
+
+    function wireWindow(overlay) {
+        if (!overlay || overlay.dataset.wired === '1') return;
+        overlay.dataset.wired = '1';
+
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) closeWindow(overlay);
+        });
+
+        overlay.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeWindow(overlay);
+            } else if (event.key === 'Tab') {
+                const dialog = overlay.querySelector('.win-window');
+                if (dialog) trapFocus(event, dialog);
+            }
+        });
+
+        overlay.querySelectorAll('[data-close-window]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                closeWindow(overlay);
+            });
+        });
+    }
+
+    // ============================================================
+    // Reloj, alarmas y temporizador
+    // ============================================================
+
+    function initClock() {
+        const el = document.getElementById('clockDisplay');
+        if (!el) return;
+
+        const tick = function () {
+            el.textContent = new Date().toLocaleTimeString('es-CO', { hour12: false });
+            checkAlarms();
+            updateTimer();
+        };
+
+        tick();
+        window.setInterval(tick, 1000);
+    }
+
+    function loadAlarms() {
+        alarms.length = 0;
+        try {
+            const parsed = JSON.parse(localStorage.getItem(ALARMS_KEY) || '[]');
+            if (!Array.isArray(parsed)) return;
+            parsed.forEach(function (alarm) {
+                if (!alarm || !alarm.date || !alarm.time) return;
+                alarms.push({
+                    id: String(alarm.id || ('alarm-' + Date.now() + Math.random())),
+                    label: String(alarm.label || 'Alarma'),
+                    date: String(alarm.date),
+                    time: String(alarm.time),
+                    enabled: alarm.enabled !== false,
+                    lastFired: String(alarm.lastFired || '')
+                });
+            });
+        } catch (e) {
+            alarms.length = 0;
+        }
+    }
+
+    function saveAlarms() {
+        try {
+            localStorage.setItem(ALARMS_KEY, JSON.stringify(alarms));
+        } catch (e) {
+            console.warn('No se pudieron guardar las alarmas:', e);
+        }
+    }
+
+    function alarmDateTime(alarm) {
+        const date = parseLocalDateISO(alarm.date);
+        const timeMatch = /^(\d{2}):(\d{2})$/.exec(alarm.time);
+        if (!date || !timeMatch) return null;
+        return new Date(
+            date.getFullYear(),
+            date.getMonth(),
+            date.getDate(),
+            Number(timeMatch[1]),
+            Number(timeMatch[2]),
+            0,
+            0
+        );
+    }
+
+    function renderAlarms() {
+        if (!alarmList) return;
+        alarmList.innerHTML = '';
+
+        if (!alarms.length) {
+            const empty = document.createElement('li');
+            empty.className = 'alarm-empty';
+            empty.textContent = 'No hay alarmas programadas.';
+            alarmList.appendChild(empty);
+            return;
+        }
+
+        alarms.slice().sort(function (a, b) {
+            return (a.date + a.time).localeCompare(b.date + b.time);
+        }).forEach(function (alarm) {
+            const item = document.createElement('li');
+            item.className = 'alarm-item';
+
+            const info = document.createElement('div');
+            info.className = 'alarm-info';
+
+            const label = document.createElement('strong');
+            label.textContent = alarm.label;
+
+            const meta = document.createElement('span');
+            meta.className = 'alarm-meta';
+            meta.textContent = `${alarm.date} ${alarm.time}${alarm.enabled ? '' : ' · Sonó'}`;
+
+            info.appendChild(label);
+            info.appendChild(meta);
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'alarm-delete';
+            remove.textContent = 'Eliminar';
+            remove.setAttribute('aria-label', `Eliminar alarma ${alarm.label}`);
+            remove.addEventListener('click', function () {
+                Win98UI.confirm(`¿Eliminar la alarma "${alarm.label}"?`, {
+                    title: 'Eliminar alarma',
+                    icon: 'question'
+                }).then(function (confirmed) {
+                    if (!confirmed) return;
+                    const index = alarms.findIndex(function (entry) {
+                        return entry.id === alarm.id;
+                    });
+                    if (index >= 0) {
+                        alarms.splice(index, 1);
+                        saveAlarms();
+                        renderAlarms();
+                        Win98UI.toast('Alarma eliminada.', 'info', 'Alarmas');
+                    }
+                });
+            });
+
+            item.appendChild(info);
+            item.appendChild(remove);
+            alarmList.appendChild(item);
+        });
+    }
+
+    function fireAlarm(alarm) {
+        const when = alarmDateTime(alarm);
+        const timeText = when
+            ? when.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false })
+            : alarm.time;
+
+        playDing();
+        Win98UI.alert(`Alarma: ${alarm.label}\nHora: ${timeText}`, {
+            title: '⏰ Alarma',
+            icon: 'warning'
+        });
+        Win98UI.toast(`Alarma: ${alarm.label} (${timeText})`, 'warning', 'Alarma');
+        sendBrowserNotification('⏰ Alarma de TaskFlow', `${alarm.label} — ${timeText}`, {
+            tag: 'alarm-' + alarm.id
+        });
+    }
+
+    function checkAlarms() {
+        if (!alarms.length) return;
+        const now = new Date();
+        let changed = false;
+
+        alarms.forEach(function (alarm) {
+            if (!alarm.enabled) return;
+            const when = alarmDateTime(alarm);
+            if (!when || when.getTime() > now.getTime()) return;
+
+            const fireKey = alarm.date + 'T' + alarm.time;
+            if (alarm.lastFired === fireKey) return;
+
+            const lateness = now.getTime() - when.getTime();
+            alarm.lastFired = fireKey;
+            alarm.enabled = false;
+            changed = true;
+
+            // Si la app estuvo cerrada demasiado tiempo, no alarmar con días de retraso.
+            if (lateness <= 5 * 60 * 1000) {
+                fireAlarm(alarm);
+            }
+        });
+
+        if (changed) {
+            saveAlarms();
+            renderAlarms();
+        }
+    }
+
+    function loadTimerState() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null');
+            if (!parsed) return;
+            timerState.running = Boolean(parsed.running);
+            timerState.endAt = Number(parsed.endAt) || null;
+            timerState.remaining = Math.max(0, Number(parsed.remaining) || 0);
+            timerState.duration = Math.max(0, Number(parsed.duration) || 0);
+
+            if (timerState.running && !timerState.endAt) {
+                timerState.running = false;
+            }
+
+            if (timerState.running && timerState.endAt) {
+                if (timerState.endAt <= Date.now()) {
+                    timerState.running = false;
+                    timerState.endAt = null;
+                    timerState.remaining = 0;
+                    timerState.duration = 0;
+                    localStorage.removeItem(TIMER_KEY);
+                    timerExpiredOnLoad = true;
+                } else {
+                    timerState.remaining = timerState.endAt - Date.now();
+                }
+            }
+        } catch (e) {
+            timerState.running = false;
+            timerState.endAt = null;
+            timerState.remaining = 0;
+            timerState.duration = 0;
+        }
+    }
+
+    function saveTimerState() {
+        try {
+            const hasState = timerState.running || timerState.remaining > 0;
+            if (!hasState) {
+                localStorage.removeItem(TIMER_KEY);
+                return;
+            }
+            localStorage.setItem(TIMER_KEY, JSON.stringify({
+                running: timerState.running,
+                endAt: timerState.endAt,
+                remaining: timerState.remaining,
+                duration: timerState.duration
+            }));
+        } catch (e) {
+            console.warn('No se pudo guardar el temporizador:', e);
+        }
+    }
+
+    function updateTimerDisplay() {
+        if (!timerDisplay) return;
+        const remaining = timerState.running && timerState.endAt
+            ? Math.max(0, timerState.endAt - Date.now())
+            : timerState.remaining;
+        timerDisplay.textContent = formatTimer(remaining);
+    }
+
+    function updateTimerControls() {
+        if (!timerStartBtn || !timerPauseBtn || !timerResetBtn) return;
+        timerStartBtn.disabled = timerState.running;
+        timerPauseBtn.disabled = !timerState.running;
+        timerResetBtn.disabled = !timerState.running && !(timerState.remaining > 0);
+    }
+
+    function finishTimer() {
+        if (!timerState.running) return;
+        timerState.running = false;
+        timerState.endAt = null;
+        timerState.remaining = 0;
+        timerState.duration = 0;
+        saveTimerState();
+        updateTimerDisplay();
+        updateTimerControls();
+
+        playDing();
+        Win98UI.alert('El temporizador terminó.', {
+            title: '⏱️ Temporizador',
+            icon: 'warning'
+        });
+        Win98UI.toast('El temporizador terminó.', 'warning', 'Temporizador');
+        sendBrowserNotification('⏱️ Temporizador de TaskFlow', 'El tiempo terminó.', {
+            tag: 'taskflow-timer'
+        });
+    }
+
+    function updateTimer() {
+        if (!timerState.running) return;
+        const remaining = timerState.endAt - Date.now();
+        if (remaining <= 0) {
+            finishTimer();
+            return;
+        }
+        timerState.remaining = remaining;
+        updateTimerDisplay();
+    }
+
+    function startTimer() {
+        const minutes = Number(timerMinutesInput ? timerMinutesInput.value : 0);
+        if (!Number.isFinite(minutes) || minutes < 1 || minutes > 180) {
+            Win98UI.alert('Escribe una duración entre 1 y 180 minutos.', {
+                title: 'Temporizador',
+                icon: 'error'
+            });
+            if (timerMinutesInput) timerMinutesInput.focus();
+            return;
+        }
+
+        const duration = Math.round(minutes) * 60 * 1000;
+
+        // Si estaba pausado y no cambió la duración, continúa donde quedó.
+        if (!timerState.running && timerState.remaining > 0 && timerState.duration === duration) {
+            timerState.running = true;
+            timerState.endAt = Date.now() + timerState.remaining;
+            saveTimerState();
+            updateTimerDisplay();
+            updateTimerControls();
+            Win98UI.toast('Temporizador reanudado.', 'success', 'Temporizador');
+            return;
+        }
+
+        timerState.running = true;
+        timerState.endAt = Date.now() + duration;
+        timerState.remaining = duration;
+        timerState.duration = duration;
+        saveTimerState();
+        updateTimerDisplay();
+        updateTimerControls();
+        Win98UI.toast(`Temporizador iniciado: ${Math.round(minutes)} min.`, 'success', 'Temporizador');
+    }
+
+    function pauseTimer() {
+        if (!timerState.running) return;
+        timerState.remaining = Math.max(0, timerState.endAt - Date.now());
+        timerState.running = false;
+        timerState.endAt = null;
+        saveTimerState();
+        updateTimerDisplay();
+        updateTimerControls();
+        Win98UI.toast('Temporizador pausado.', 'info', 'Temporizador');
+    }
+
+    function resetTimer() {
+        timerState.running = false;
+        timerState.endAt = null;
+        timerState.remaining = 0;
+        timerState.duration = 0;
+        saveTimerState();
+        updateTimerDisplay();
+        updateTimerControls();
+        Win98UI.toast('Temporizador reiniciado.', 'info', 'Temporizador');
+    }
+
+    // ============================================================
+    // Notificaciones de tareas y permisos
+    // ============================================================
+
+    function updateNotifyButton(permission) {
+        if (!notifyBtn) return;
+        const supported = 'Notification' in window;
+        const granted = supported && permission === 'granted';
+        notifyBtn.textContent = granted ? '🔔' : '🔕';
+        notifyBtn.setAttribute('aria-pressed', String(granted));
+        notifyBtn.title = !supported
+            ? 'Notificaciones no disponibles'
+            : (granted ? 'Notificaciones activadas' : 'Configurar notificaciones');
+    }
+
+    function getNotifiedMap() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '{}');
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function checkDueTasks() {
+        if (!taskManager.tasks.length) {
+            try {
+                localStorage.removeItem(NOTIFIED_KEY);
+            } catch (e) {
+                // Sin persistencia: no hay nada que limpiar.
+            }
+            return;
+        }
+
+        const already = getNotifiedMap();
+        const stillValid = {};
+        const newAlerts = [];
+
+        taskManager.tasks.forEach(function (task) {
+            const dueDate = task.dueDate || task.date;
+            if (isTaskDone(task) || !dueDate) return;
+            const diff = diffFromToday(dueDate);
+            if (diff !== 0 && diff !== 1) return;
+
+            const key = `${task.id}|${dueDate}|${diff}`;
+            if (already[key]) {
+                stillValid[key] = already[key];
+            } else {
+                stillValid[key] = Date.now();
+                newAlerts.push({ task: task, dueDate: dueDate, diff: diff, key: key });
+            }
+        });
+
+        try {
+            localStorage.setItem(NOTIFIED_KEY, JSON.stringify(stillValid));
+        } catch (e) {
+            // Sin persistencia: pueden repetirse avisos en la próxima carga.
+        }
+
+        newAlerts.forEach(function (alert) {
+            const title = alert.diff === 0 ? 'Tarea para hoy' : 'Tarea para mañana';
+            const body = `${alert.task.name} — vence ${alert.diff === 0 ? 'hoy' : 'mañana'} (${alert.dueDate})`;
+            const sent = sendBrowserNotification(title, body, { tag: alert.key });
+
+            if (!sent || document.visibilityState === 'visible') {
+                Win98UI.toast(body, alert.diff === 0 ? 'warning' : 'info', title);
+            }
+        });
+    }
+
+    async function configureNotifications() {
+        try {
+            localStorage.setItem(NOTIFY_ASKED_KEY, '1');
+        } catch (e) {
+            // Sin persistencia: se preguntará de nuevo en otra sesión.
+        }
+
+        const permission = await ensureNotificationPermission();
+        updateNotifyButton(permission);
+
+        if (permission === 'granted') {
+            Win98UI.toast('Notificaciones del navegador activadas.', 'success', 'Notificaciones');
+            checkDueTasks();
+        }
+    }
+
+    function maybeAskNotifications() {
+        if (!('Notification' in window)) {
+            updateNotifyButton('unsupported');
+            return;
+        }
+
+        updateNotifyButton(Notification.permission);
+        if (Notification.permission !== 'default') return;
+
+        let alreadyAsked = false;
+        try {
+            alreadyAsked = localStorage.getItem(NOTIFY_ASKED_KEY) === '1';
+        } catch (e) {
+            alreadyAsked = false;
+        }
+        if (alreadyAsked) return;
+
+        let attempts = 0;
+        function askWhenNoDialogIsOpen() {
+            attempts++;
+            if (attempts > 20) return;
+
+            if (Notification.permission !== 'default') {
+                updateNotifyButton(Notification.permission);
                 return;
             }
 
-            // Sprint 3 - Tarea 7 (Pasos 2 y 5): identificar el botón, obtener el id,
-            // recuperar la tarea con getTaskById() y cambiar su status a DONE.
-            const doneButton = target.closest('.done-button');
-            if (doneButton) {
-                const parentTask = doneButton.closest('[data-task-id]');
-                if (!parentTask) return;
+            // No interrumpir un diálogo abierto (error, clima, papelera, etc.).
+            if (document.hidden || document.querySelector('.win-overlay:not([hidden])')) {
+                window.setTimeout(askWhenNoDialogIsOpen, 3000);
+                return;
+            }
 
-                // Prueba del Paso 2: imprimir el elemento de la tarea seleccionada.
-                console.log(parentTask);
+            configureNotifications();
+        }
 
-                const taskId = Number(parentTask.dataset.taskId);
-                if (Number.isNaN(taskId)) return;
+        window.setTimeout(askWhenNoDialogIsOpen, 2500);
+    }
 
-                const task = taskManager.getTaskById(taskId);
+    // ============================================================
+    // Clima (Open-Meteo)
+    // ============================================================
+
+    const WEATHER_CODES = {
+        0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️', 45: '🌫️', 48: '🌫️',
+        51: '🌦️', 53: '🌦️', 55: '🌧️', 61: '🌧️', 63: '🌧️', 65: '🌧️',
+        71: '🌨️', 73: '🌨️', 75: '🌨️', 80: '🌦️', 81: '🌧️', 82: '🌧️',
+        95: '⛈️', 96: '⛈️', 99: '⛈️'
+    };
+
+    function initWeatherProgress() {
+        const bar = document.getElementById('weatherProgressBar');
+        if (!bar || bar.children.length) return;
+        for (let index = 0; index < 18; index++) {
+            const block = document.createElement('span');
+            block.className = 'win-progress-block';
+            bar.appendChild(block);
+        }
+    }
+
+    function setWeatherLoading(loading) {
+        const progress = document.getElementById('weatherProgress');
+        if (!progress) return;
+        progress.hidden = !loading;
+        progress.setAttribute('aria-valuenow', loading ? '0' : '100');
+    }
+
+    async function loadWeather(lat, lon) {
+        const tempEl = document.getElementById('weatherTemp');
+        const iconEl = document.getElementById('weatherIcon');
+        const locationEl = document.getElementById('weatherLocation');
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(function () {
+            controller.abort();
+        }, 8000);
+
+        setWeatherLoading(true);
+
+        try {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`;
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+
+            const data = await response.json();
+            const current = data && data.current;
+            if (!current || typeof current.temperature_2m !== 'number') {
+                throw new Error('Respuesta del clima inválida');
+            }
+
+            if (tempEl) tempEl.textContent = `${Math.round(current.temperature_2m)}°C`;
+            if (iconEl) iconEl.textContent = WEATHER_CODES[current.weather_code] || '🌡️';
+            if (locationEl) locationEl.textContent = 'Ubicación actual';
+        } catch (error) {
+            if (tempEl) tempEl.textContent = '--°C';
+            if (iconEl) iconEl.textContent = '🌡️';
+            if (locationEl) locationEl.textContent = 'Sin conexión';
+
+            if (!weatherErrorShown) {
+                weatherErrorShown = true;
+                Win98UI.alert('No se pudo cargar el clima. Revisa tu conexión a internet.', {
+                    title: 'Clima',
+                    icon: 'error'
+                });
+            }
+        } finally {
+            window.clearTimeout(timeoutId);
+            setWeatherLoading(false);
+        }
+    }
+
+    function initWeather() {
+        function loadFallbackWeather() {
+            const locationEl = document.getElementById('weatherLocation');
+            if (locationEl) locationEl.textContent = 'Cargando clima de Bogotá…';
+            loadWeather(4.711, -74.0721);
+        }
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                function (position) {
+                    loadWeather(position.coords.latitude, position.coords.longitude);
+                },
+                loadFallbackWeather,
+                { timeout: 8000, maximumAge: 10 * 60 * 1000 }
+            );
+        } else {
+            loadFallbackWeather();
+        }
+    }
+
+    // ============================================================
+    // Frase del día
+    // ============================================================
+
+    const SPANISH_QUOTES = [
+        { text: 'El único modo de hacer un gran trabajo es amar lo que haces.', author: 'Steve Jobs' },
+        { text: 'La vida es lo que pasa mientras estás ocupado haciendo otros planes.', author: 'John Lennon' },
+        { text: 'No cuentes los días, haz que los días cuenten.', author: 'Muhammad Ali' },
+        { text: 'El éxito es la suma de pequeños esfuerzos repetidos día tras día.', author: 'Robert Collier' },
+        { text: 'Cree en ti mismo y todo será posible.', author: 'Anónimo' },
+        { text: 'La disciplina es el puente entre metas y logros.', author: 'Jim Rohn' },
+        { text: 'No hay caminos fáciles, solo pasos firmes.', author: 'Anónimo' },
+        { text: 'La constancia vence lo que la dicha no alcanza.', author: 'Refrán' }
+    ];
+
+    function loadQuote() {
+        try {
+            const now = new Date();
+            const start = new Date(now.getFullYear(), 0, 0);
+            const day = Math.floor((now - start) / DAY_MS);
+            const quote = SPANISH_QUOTES[day % SPANISH_QUOTES.length];
+
+            const quoteEl = document.getElementById('dailyQuote');
+            const authorEl = document.getElementById('quoteAuthor');
+
+            if (quoteEl) quoteEl.textContent = `“${quote.text}”`;
+            if (authorEl) authorEl.textContent = `- ${quote.author}`;
+        } catch (e) {
+            // La frase es decorativa: no debe romper la app.
+        }
+    }
+
+    // ============================================================
+    // Calendario (FullCalendar + localStorage)
+    // ============================================================
+
+    function getEvents() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(EVENTS_KEY) || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function saveEvents(events) {
+        try {
+            localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
+        } catch (error) {
+            console.warn('No se pudieron guardar los eventos:', error);
+        }
+    }
+
+    function initCalendar() {
+        const el = document.getElementById('calendar');
+        if (!el) return;
+
+        if (!window.FullCalendar) {
+            Win98UI.toast('No se pudo cargar FullCalendar. Revisa tu conexión.', 'error', 'Calendario');
+            return;
+        }
+
+        calendar = new window.FullCalendar.Calendar(el, {
+            initialView: 'dayGridMonth',
+            locale: 'es',
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek'
+            },
+            events: getEvents(),
+            eventClick: function (info) {
+                Win98UI.confirm(`¿Eliminar el evento "${info.event.title}"?`, {
+                    title: 'Eliminar evento',
+                    icon: 'question',
+                    okLabel: 'Eliminar',
+                    cancelLabel: 'Cancelar'
+                }).then(function (confirmed) {
+                    if (!confirmed) return;
+                    const remaining = getEvents().filter(function (event) {
+                        return String(event.id) !== String(info.event.id);
+                    });
+                    saveEvents(remaining);
+                    info.event.remove();
+                    Win98UI.toast('Evento eliminado.', 'info', 'Calendario');
+                });
+            }
+        });
+
+        calendar.render();
+    }
+
+    function refreshEventMin() {
+        if (eventDateInput) eventDateInput.min = localDateISO();
+        if (alarmDateInput) alarmDateInput.min = localDateISO();
+    }
+
+    function openEventWindow() {
+        refreshEventMin();
+        if (eventForm) eventForm.reset();
+        if (eventDateInput) eventDateInput.value = localDateISO();
+        openWindow(eventOverlay, '#eventName');
+    }
+
+    function saveEventFromForm() {
+        if (!eventNameInput || !eventDateInput) return;
+
+        const title = eventNameInput.value.trim();
+        const date = eventDateInput.value;
+        const time = eventTimeInput ? eventTimeInput.value : '';
+
+        if (!title || !date) {
+            Win98UI.alert('El título y la fecha del evento son obligatorios.', {
+                title: 'Evento inválido',
+                icon: 'error'
+            });
+            return;
+        }
+
+        const parsedDate = parseLocalDateISO(date);
+        if (!parsedDate) {
+            Win98UI.alert('La fecha del evento no es válida.', {
+                title: 'Evento inválido',
+                icon: 'error'
+            });
+            return;
+        }
+
+        if (date < localDateISO()) {
+            Win98UI.alert('La fecha del evento no puede ser anterior a hoy.', {
+                title: 'Fecha inválida',
+                icon: 'error'
+            });
+            eventDateInput.focus();
+            return;
+        }
+
+        if (time) {
+            const timeMatch = /^(\d{2}):(\d{2})$/.exec(time);
+            if (!timeMatch) {
+                Win98UI.alert('La hora del evento no es válida.', {
+                    title: 'Evento inválido',
+                    icon: 'error'
+                });
+                return;
+            }
+
+            const when = new Date(
+                parsedDate.getFullYear(),
+                parsedDate.getMonth(),
+                parsedDate.getDate(),
+                Number(timeMatch[1]),
+                Number(timeMatch[2]),
+                0,
+                0
+            );
+            if (when.getTime() <= Date.now()) {
+                Win98UI.alert('La fecha y hora del evento ya pasaron.', {
+                    title: 'Fecha inválida',
+                    icon: 'error'
+                });
+                return;
+            }
+        }
+
+        const start = time ? `${date}T${time}` : date;
+        const event = {
+            id: String(Date.now()),
+            title: title,
+            start: start,
+            allDay: !time
+        };
+        const events = getEvents();
+        events.push(event);
+        saveEvents(events);
+
+        if (calendar) calendar.addEvent(event);
+        closeWindow(eventOverlay);
+        Win98UI.toast(`Evento "${title}" agregado.`, 'success', 'Calendario');
+    }
+
+    function showUpcoming() {
+        if (!calendar) {
+            Win98UI.alert('El calendario no está disponible en este momento.', {
+                title: 'Calendario',
+                icon: 'warning'
+            });
+            return;
+        }
+
+        const today = localDateISO();
+        const events = getEvents()
+            .filter(function (event) {
+                const start = String(event.start || '').slice(0, 10);
+                return start && start >= today;
+            })
+            .sort(function (a, b) {
+                return String(a.start).localeCompare(String(b.start));
+            })
+            .slice(0, 5);
+
+        if (!events.length) {
+            Win98UI.alert('No hay eventos próximos.', { title: 'Eventos próximos', icon: 'info' });
+            return;
+        }
+
+        const lines = events.map(function (event) {
+            const start = String(event.start || '');
+            return `${start.replace('T', ' ')} — ${event.title}`;
+        });
+
+        Win98UI.messageBox({
+            title: 'Eventos próximos',
+            icon: 'info',
+            message: lines.join('\n'),
+            buttons: [{ id: 'ok', label: 'Aceptar', primary: true }]
+        });
+    }
+
+    // ============================================================
+    // Formulario de tareas
+    // ============================================================
+
+    function validFormFieldInput(data) {
+        if (!data) {
+            data = {
+                name: taskNameInput ? taskNameInput.value : '',
+                description: taskDescInput ? taskDescInput.value : '',
+                status: taskStatusInput ? taskStatusInput.value : '',
+                date: taskDateInput ? taskDateInput.value : ''
+            };
+        }
+
+        const name = String(data.name || data.taskName || '').trim();
+        const description = String(data.description || data.taskDesc || data.taskDescription || '').trim();
+        const status = String(data.status || data.taskStatus || '').trim();
+        const date = String(data.date || data.taskDate || '').trim();
+
+        if (name === '' || description === '' || status === '') return false;
+        return Boolean(parseLocalDateISO(date));
+    }
+
+    function refreshTaskDateMin() {
+        if (taskDateInput) taskDateInput.min = localDateISO();
+        refreshEventMin();
+    }
+
+    function showFormAlert(message) {
+        if (!formAlert) return;
+        formAlert.textContent = message;
+        formAlert.classList.remove('d-none');
+    }
+
+    function hideFormAlert() {
+        if (!formAlert) return;
+        formAlert.classList.add('d-none');
+        formAlert.textContent = 'Por favor completa todos los campos requeridos.';
+    }
+
+    function resetTaskForm() {
+        if (taskNameInput) taskNameInput.value = '';
+        if (taskDescInput) taskDescInput.value = '';
+        if (taskStatusInput) taskStatusInput.value = 'Pendiente';
+        if (taskDateInput) taskDateInput.value = '';
+        hideFormAlert();
+        refreshTaskDateMin();
+    }
+
+    function collapseTaskForm() {
+        if (!newTaskCollapse) return;
+        const toggle = document.querySelector('.new-task-btn');
+
+        if (window.bootstrap && window.bootstrap.Collapse) {
+            const instance = window.bootstrap.Collapse.getOrCreateInstance(newTaskCollapse, { toggle: false });
+            instance.hide();
+        } else {
+            newTaskCollapse.classList.remove('show');
+            if (toggle) toggle.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    function handleAddTask() {
+        const name = taskNameInput ? taskNameInput.value : '';
+        const description = taskDescInput ? taskDescInput.value : '';
+        const status = taskStatusInput ? taskStatusInput.value : '';
+        const date = taskDateInput ? taskDateInput.value : '';
+
+        hideFormAlert();
+
+        if (!validFormFieldInput({ name: name, description: description, status: status, date: date })) {
+            showFormAlert('Por favor completa todos los campos con una fecha válida.');
+            Win98UI.toast('Revisa los campos: nombre, contenido, estado y fecha.', 'error', 'Validación');
+            const firstInvalid = !String(name).trim() ? taskNameInput
+                : (!String(description).trim() ? taskDescInput
+                    : (!String(date).trim() ? taskDateInput : null));
+            if (firstInvalid) firstInvalid.focus();
+            return;
+        }
+
+        if (date < localDateISO()) {
+            showFormAlert('La fecha de entrega no puede ser anterior a hoy.');
+            Win98UI.alert('La fecha de entrega no puede ser anterior a hoy. Las tareas vencidas solo se muestran, no se crean.', {
+                title: 'Fecha inválida',
+                icon: 'error'
+            });
+            if (taskDateInput) taskDateInput.focus();
+            return;
+        }
+
+        taskManager.addTask(name.trim(), description.trim(), date, status);
+        taskManager.save();
+        taskManager.render();
+        resetTaskForm();
+        collapseTaskForm();
+
+        Win98UI.toast('Tarea creada correctamente.', 'success', 'Nueva tarea');
+        checkDueTasks();
+    }
+
+    // ============================================================
+    // Papelera de reciclaje (UI)
+    // ============================================================
+
+    function refreshRecycleBinUI() {
+        const count = recycleBin.count;
+        const label = count === 1 ? '1 tarea eliminada' : `${count} tareas eliminadas`;
+
+        if (recycleBadge) {
+            recycleBadge.textContent = count > 99 ? '99+' : String(count);
+            recycleBadge.hidden = count === 0;
+        }
+        if (recycleBinBtn) {
+            recycleBinBtn.classList.toggle('is-empty', count === 0);
+            recycleBinBtn.setAttribute('aria-label', `Abrir papelera de reciclaje (${label})`);
+            recycleBinBtn.title = `Papelera de reciclaje (${label})`;
+        }
+        if (recycleCount) {
+            recycleCount.textContent = count === 1 ? '1 elemento' : `${count} elementos`;
+        }
+        if (recycleEmptyBtn) recycleEmptyBtn.disabled = count === 0;
+    }
+
+    function updateRecycleSelection() {
+        if (!recycleList) return;
+        const items = recycleList.querySelectorAll('.recycle-item');
+        items.forEach(function (item) {
+            const selected = String(item.dataset.binId) === String(recycleSelectedId.value);
+            item.setAttribute('aria-selected', String(selected));
+        });
+
+        const hasSelection = recycleSelectedId.value !== null;
+        if (recycleRestoreBtn) recycleRestoreBtn.disabled = !hasSelection;
+        if (recyclePurgeBtn) recyclePurgeBtn.disabled = !hasSelection;
+    }
+
+    function renderRecycleList() {
+        if (!recycleList) return;
+        recycleList.innerHTML = '';
+        refreshRecycleBinUI();
+
+        if (
+            recycleSelectedId.value !== null &&
+            !recycleBin.items.some(function (item) {
+                return String(item.id) === String(recycleSelectedId.value);
+            })
+        ) {
+            recycleSelectedId.value = null;
+        }
+
+        if (!recycleBin.items.length) {
+            const empty = document.createElement('p');
+            empty.className = 'recycle-empty';
+            empty.textContent = 'La papelera está vacía.';
+            recycleList.appendChild(empty);
+            recycleSelectedId.value = null;
+            updateRecycleSelection();
+            return;
+        }
+
+        recycleBin.items.forEach(function (item) {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'recycle-item';
+            row.dataset.binId = String(item.id);
+            row.setAttribute('role', 'option');
+            row.setAttribute('aria-selected', String(String(recycleSelectedId.value) === String(item.id)));
+
+            const icon = document.createElement('span');
+            icon.className = 'recycle-item-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = '📄';
+
+            const info = document.createElement('span');
+            info.className = 'recycle-item-info';
+
+            const name = document.createElement('strong');
+            name.textContent = item.name || 'Tarea sin nombre';
+
+            const description = document.createElement('span');
+            description.className = 'recycle-item-desc';
+            description.textContent = item.description || 'Sin contenido';
+
+            info.appendChild(name);
+            info.appendChild(description);
+
+            const date = document.createElement('span');
+            date.className = 'recycle-item-date';
+            date.textContent = formatDeletedAt(item.deletedAt);
+
+            row.appendChild(icon);
+            row.appendChild(info);
+            row.appendChild(date);
+
+            row.addEventListener('click', function () {
+                recycleSelectedId.value = item.id;
+                updateRecycleSelection();
+            });
+
+            recycleList.appendChild(row);
+        });
+
+        updateRecycleSelection();
+    }
+
+    function openRecycleBin() {
+        const removed = recycleBin.autoClean();
+        recycleSelectedId.value = null;
+        renderRecycleList();
+        const firstItem = recycleList ? recycleList.querySelector('.recycle-item') : null;
+        openWindow(recycleBinOverlay, firstItem ? '.recycle-item' : '.win-titlebar-btn');
+
+        if (removed > 0) {
+            Win98UI.toast(`${removed} elemento(s) antiguo(s) se limpiaron automáticamente.`, 'info', 'Papelera');
+        }
+    }
+
+    function restoreSelectedTask() {
+        if (recycleSelectedId.value === null) return;
+        const taskName = recycleBin.find(recycleSelectedId.value);
+        const restored = recycleBin.restore(recycleSelectedId.value, taskManager);
+        if (!restored) return;
+
+        taskManager.save();
+        taskManager.render();
+        recycleSelectedId.value = null;
+        renderRecycleList();
+        Win98UI.toast(`"${restored.name || (taskName && taskName.name) || 'Tarea'}" restaurada.`, 'success', 'Papelera');
+        checkDueTasks();
+    }
+
+    function purgeSelectedTask() {
+        if (recycleSelectedId.value === null) return;
+        const item = recycleBin.find(recycleSelectedId.value);
+        if (!item) return;
+
+        Win98UI.confirm(`¿Eliminar permanentemente "${item.name || 'esta tarea'}"? Esta acción no se puede deshacer.`, {
+            title: 'Eliminar permanentemente',
+            icon: 'warning',
+            okLabel: 'Eliminar',
+            cancelLabel: 'Cancelar'
+        }).then(function (confirmed) {
+            if (!confirmed) return;
+            recycleBin.remove(item.id);
+            recycleSelectedId.value = null;
+            renderRecycleList();
+            Win98UI.toast('Tarea eliminada permanentemente.', 'warning', 'Papelera');
+        });
+    }
+
+    function emptyRecycleBin() {
+        if (!recycleBin.count) return;
+
+        Win98UI.confirm(`¿Vaciar la papelera y eliminar permanentemente ${recycleBin.count} elemento(s)?`, {
+            title: 'Vaciar papelera',
+            icon: 'warning',
+            okLabel: 'Vaciar',
+            cancelLabel: 'Cancelar'
+        }).then(function (confirmed) {
+            if (!confirmed) return;
+            const removed = recycleBin.empty();
+            recycleSelectedId.value = null;
+            renderRecycleList();
+            Win98UI.toast(`${removed} elemento(s) eliminados permanentemente.`, 'warning', 'Papelera');
+        });
+    }
+
+    function animateTaskToBin(card) {
+        if (!card || !recycleBinBtn) return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        const from = card.getBoundingClientRect();
+        const to = recycleBinBtn.getBoundingClientRect();
+        const ghost = card.cloneNode(true);
+
+        ghost.classList.add('task-flying');
+        ghost.removeAttribute('data-task-id');
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.querySelectorAll('[id]').forEach(function (element) {
+            element.removeAttribute('id');
+        });
+        ghost.style.left = `${from.left}px`;
+        ghost.style.top = `${from.top}px`;
+        ghost.style.width = `${from.width}px`;
+        ghost.style.height = `${from.height}px`;
+        document.body.appendChild(ghost);
+
+        const deltaX = (to.left + (to.width / 2)) - (from.left + (from.width / 2));
+        const deltaY = (to.top + (to.height / 2)) - (from.top + (from.height / 2));
+
+        window.requestAnimationFrame(function () {
+            ghost.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(0.12)`;
+            ghost.style.opacity = '0';
+        });
+
+        window.setTimeout(function () {
+            ghost.remove();
+        }, 520);
+    }
+
+    function moveTaskToBin(taskId, card) {
+        const task = taskManager.getTaskById(taskId);
+        if (!task) return;
+
+        animateTaskToBin(card);
+        recycleBin.add(task);
+        taskManager.deleteTask(taskId);
+        taskManager.save();
+        taskManager.render();
+        refreshRecycleBinUI();
+        if (!recycleBinOverlay.hidden) renderRecycleList();
+
+        Win98UI.toast(`"${task.name}" se movió a la papelera.`, 'info', 'Papelera');
+    }
+
+    // ============================================================
+    // Inicialización y eventos
+    // ============================================================
+
+    function initApp() {
+        initWeatherProgress();
+        loadAlarms();
+        loadTimerState();
+        if (timerMinutesInput && timerState.duration > 0) {
+            timerMinutesInput.value = String(Math.round(timerState.duration / 60000));
+        }
+        recycleBin.load();
+        const autoCleaned = recycleBin.autoClean();
+
+        loadQuote();
+        initClock();
+        initWeather();
+        initCalendar();
+
+        document.querySelectorAll('.win-overlay[data-window]').forEach(wireWindow);
+        window.addEventListener('resize', function () {
+            if (!recycleBinOverlay.hidden) renderRecycleList();
+        });
+
+        // ---------- Tareas guardadas ----------
+        const hadStoredTasks = taskManager.load();
+        if (!hadStoredTasks && taskList) {
+            taskManager.seedFromStaticCards(Array.from(taskList.querySelectorAll('.task-card')));
+            taskManager.save();
+        }
+        taskManager.render();
+        refreshRecycleBinUI();
+        resetTaskForm();
+
+        if (autoCleaned > 0) {
+            window.setTimeout(function () {
+                Win98UI.toast(`${autoCleaned} elemento(s) de la papelera se limpiaron automáticamente.`, 'info', 'Papelera');
+            }, 800);
+        }
+
+        // ---------- Lista de tareas ----------
+        if (taskList) {
+            taskList.addEventListener('click', function (event) {
+                const target = event.target;
+                if (!target || !target.closest) return;
+
+                const deleteButton = target.closest('.delete-button');
+                if (deleteButton) {
+                    const parentTask = deleteButton.closest('[data-task-id]');
+                    if (!parentTask) return;
+
+                    const taskId = Number(parentTask.dataset.taskId);
+                    if (Number.isNaN(taskId)) return;
+
+                    moveTaskToBin(taskId, parentTask);
+                    return;
+                }
+
+                const doneButton = target.closest('.done-button');
+                if (doneButton) {
+                    const parentTask = doneButton.closest('[data-task-id]');
+                    if (!parentTask) return;
+
+                    const taskId = Number(parentTask.dataset.taskId);
+                    if (Number.isNaN(taskId)) return;
+
+                    const task = taskManager.getTaskById(taskId);
+                    if (!task) return;
+
+                    if (isTaskDone(task)) {
+                        task.status = task.previousStatus && task.previousStatus !== 'DONE'
+                            ? task.previousStatus
+                            : 'Pendiente';
+                        delete task.previousStatus;
+                        taskManager.save();
+                        taskManager.render();
+                        Win98UI.toast(`"${task.name}" reabierta.`, 'info', 'Tareas');
+                    } else {
+                        task.previousStatus = task.status;
+                        task.status = 'DONE';
+                        taskManager.save();
+                        taskManager.render();
+                        playDing();
+                        Win98UI.toast(`"${task.name}" completada.`, 'success', 'Tareas');
+                    }
+                    checkDueTasks();
+                }
+            });
+
+            taskList.addEventListener('change', function (event) {
+                const target = event.target;
+                if (!target || !target.classList || !target.classList.contains('task-status')) return;
+
+                const newStatus = target.value;
+                if (!newStatus) return;
+
+                const card = target.closest('[data-task-id]');
+                if (!card) return;
+
+                const task = taskManager.getTaskById(Number(card.dataset.taskId));
                 if (!task) return;
 
-                task.status = 'DONE';
+                task.status = newStatus;
+                delete task.previousStatus;
                 taskManager.save();
                 taskManager.render();
-            }
-        });
+                checkDueTasks();
+            });
+        }
 
-        // Cambio de categoría/estado desde el select. El checkbox es solo indicador visual.
-        taskList.addEventListener('change', function (event) {
-            const target = event.target;
-            if (!target || !target.classList || !target.classList.contains('task-status')) return;
-
-            const newStatus = target.value;
-            if (!newStatus) return;
-
-            const card = target.closest('[data-task-id]');
-            if (!card) return;
-
-            const task = taskManager.getTaskById(Number(card.dataset.taskId));
-            if (!task) return;
-
-            task.status = newStatus;
-            taskManager.save();
-            taskManager.render();
-        });
-    }
-
-    const addTaskBtn = document.querySelector('#addTaskBtn');
-    const alertBox = document.querySelector('#formAlert');
-
-    if (addTaskBtn) {
-        addTaskBtn.addEventListener('click', function () {
-            // Recuperar los valores ingresados
-            const name = taskNameInput ? taskNameInput.value : '';
-            const description = taskDescInput ? taskDescInput.value : '';
-            const status = taskStatusInput ? taskStatusInput.value : '';
-            const date = taskDateInput ? taskDateInput.value : '';
-
-            // Imprimir lo que guarda el formulario
-            console.log('Datos del formulario:', { name: name, description: description, status: status, date: date });
-
-            const data = {
-                name: name,
-                description: description,
-                status: status,
-                date: date
-            };
-
-            if (validFormFieldInput(data)) {
-                // Datos válidos: ocultar la alerta
-                if (alertBox) alertBox.classList.add('d-none');
-                console.log('Formulario válido');
-
-                // Sprint 2 - Tarea 5: registrar la tarea desde el formulario
-                taskManager.addTask(name.trim(), description.trim(), date, status);
-                taskManager.save();
-                taskManager.render();
-
-                // Limpiar campos
-                if (taskNameInput) taskNameInput.value = '';
-                if (taskDescInput) taskDescInput.value = '';
-                if (taskStatusInput) taskStatusInput.value = 'Pendiente';
-                if (taskDateInput) taskDateInput.value = '';
-
-                // Cerrar el formulario
-                const newTaskForm = document.querySelector('#newTaskForm form');
-                if (newTaskForm) newTaskForm.reset();
-                const collapseForm = document.querySelector('#newTaskForm');
-                if (collapseForm) {
-                    collapseForm.classList.remove('show');
-                    const btnToggle = document.querySelector('.new-task-btn');
-                    if (btnToggle) btnToggle.setAttribute('aria-expanded', 'false');
+        // ---------- Formulario nueva tarea ----------
+        const toggleFormBtn = document.querySelector('.new-task-btn');
+        if (toggleFormBtn) {
+            toggleFormBtn.addEventListener('click', function () {
+                refreshTaskDateMin();
+                hideFormAlert();
+                // Fallback si el CDN de Bootstrap no está disponible.
+                if (!window.bootstrap && newTaskCollapse) {
+                    newTaskCollapse.classList.toggle('show');
+                    toggleFormBtn.setAttribute('aria-expanded', String(newTaskCollapse.classList.contains('show')));
                 }
-            } else {
-                // Datos inválidos: mostrar la alerta
-                if (alertBox) alertBox.classList.remove('d-none');
-                console.log('Formulario inválido');
+            });
+        }
+        if (newTaskCollapse) {
+            newTaskCollapse.addEventListener('show.bs.collapse', refreshTaskDateMin);
+        }
+        if (taskDateInput) {
+            taskDateInput.addEventListener('focus', refreshTaskDateMin);
+        }
+
+        if (addTaskBtn) addTaskBtn.addEventListener('click', handleAddTask);
+
+        const newTaskForm = document.querySelector('.new-task-form');
+        if (newTaskForm) {
+            newTaskForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                handleAddTask();
+            });
+        }
+
+        if (cancelTaskBtn) {
+            cancelTaskBtn.addEventListener('click', function () {
+                resetTaskForm();
+                collapseTaskForm();
+            });
+        }
+
+        // ---------- Papelera ----------
+        if (recycleBinBtn) {
+            recycleBinBtn.addEventListener('click', openRecycleBin);
+        }
+        if (recycleRestoreBtn) recycleRestoreBtn.addEventListener('click', restoreSelectedTask);
+        if (recyclePurgeBtn) recyclePurgeBtn.addEventListener('click', purgeSelectedTask);
+        if (recycleEmptyBtn) recycleEmptyBtn.addEventListener('click', emptyRecycleBin);
+
+        if (recycleList) {
+            recycleList.addEventListener('keydown', function (event) {
+                const rows = Array.from(recycleList.querySelectorAll('.recycle-item'));
+                if (!rows.length) return;
+
+                const currentIndex = rows.indexOf(document.activeElement);
+                let nextIndex = null;
+
+                if (event.key === 'ArrowDown') {
+                    nextIndex = currentIndex < 0 ? 0 : Math.min(rows.length - 1, currentIndex + 1);
+                } else if (event.key === 'ArrowUp') {
+                    nextIndex = currentIndex < 0 ? rows.length - 1 : Math.max(0, currentIndex - 1);
+                } else if (event.key === 'Home') {
+                    nextIndex = 0;
+                } else if (event.key === 'End') {
+                    nextIndex = rows.length - 1;
+                }
+
+                if (nextIndex === null) return;
+                event.preventDefault();
+                rows[nextIndex].focus();
+                recycleSelectedId.value = rows[nextIndex].dataset.binId;
+                updateRecycleSelection();
+            });
+        }
+
+        if (recycleAutoDays) {
+            recycleAutoDays.value = String(recycleBin.autoDays);
+            if (!recycleAutoDays.value) recycleAutoDays.value = '30';
+            recycleAutoDays.addEventListener('change', function () {
+                recycleBin.setAutoDays(Number(recycleAutoDays.value));
+                const removed = recycleBin.autoClean();
+                renderRecycleList();
+                Win98UI.toast(
+                    removed > 0
+                        ? `Auto-limpieza aplicada: ${removed} elemento(s) eliminados.`
+                        : 'Preferencia de auto-limpieza guardada.',
+                    'info',
+                    'Papelera'
+                );
+            });
+        }
+
+        // ---------- Calendario ----------
+        const addEventBtn = document.querySelector('#addEventBtn');
+        if (addEventBtn) addEventBtn.addEventListener('click', openEventWindow);
+
+        if (eventForm) {
+            eventForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                saveEventFromForm();
+            });
+        }
+
+        const todayBtn = document.querySelector('#todayBtn');
+        if (todayBtn) {
+            todayBtn.addEventListener('click', function () {
+                if (calendar) calendar.today();
+                else Win98UI.toast('El calendario no está disponible.', 'warning', 'Calendario');
+            });
+        }
+
+        const monthBtn = document.querySelector('#monthBtn');
+        if (monthBtn) {
+            monthBtn.addEventListener('click', function () {
+                if (calendar) calendar.changeView('dayGridMonth');
+                else Win98UI.toast('El calendario no está disponible.', 'warning', 'Calendario');
+            });
+        }
+
+        const weekBtn = document.querySelector('#weekBtn');
+        if (weekBtn) {
+            weekBtn.addEventListener('click', function () {
+                if (calendar) calendar.changeView('timeGridWeek');
+                else Win98UI.toast('El calendario no está disponible.', 'warning', 'Calendario');
+            });
+        }
+
+        const upcomingBtn = document.querySelector('#upcomingBtn');
+        if (upcomingBtn) upcomingBtn.addEventListener('click', showUpcoming);
+
+        // ---------- Alarmas ----------
+        const alarmsBtn = document.querySelector('#alarmsBtn');
+        if (alarmsBtn) {
+            alarmsBtn.addEventListener('click', function () {
+                refreshEventMin();
+                if (alarmDateInput && !alarmDateInput.value) {
+                    alarmDateInput.value = localDateISO();
+                }
+                renderAlarms();
+                openWindow(alarmsOverlay, '#alarmLabel');
+            });
+        }
+
+        if (alarmForm) {
+            alarmForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                const label = (alarmLabelInput ? alarmLabelInput.value : '').trim() || 'Alarma';
+                const date = alarmDateInput ? alarmDateInput.value : '';
+                const time = alarmTimeInput ? alarmTimeInput.value : '';
+
+                if (!date || !time || !parseLocalDateISO(date)) {
+                    Win98UI.alert('Escribe una fecha y una hora válidas para la alarma.', {
+                        title: 'Alarma inválida',
+                        icon: 'error'
+                    });
+                    return;
+                }
+
+                if (date < localDateISO()) {
+                    Win98UI.alert('La fecha de la alarma no puede ser anterior a hoy.', {
+                        title: 'Fecha inválida',
+                        icon: 'error'
+                    });
+                    alarmDateInput.focus();
+                    return;
+                }
+
+                const timeMatch = /^(\d{2}):(\d{2})$/.exec(time);
+                if (!timeMatch) {
+                    Win98UI.alert('La hora de la alarma no es válida.', {
+                        title: 'Alarma inválida',
+                        icon: 'error'
+                    });
+                    return;
+                }
+
+                const parsedDate = parseLocalDateISO(date);
+                const when = new Date(
+                    parsedDate.getFullYear(),
+                    parsedDate.getMonth(),
+                    parsedDate.getDate(),
+                    Number(timeMatch[1]),
+                    Number(timeMatch[2]),
+                    0,
+                    0
+                );
+
+                if (when.getTime() <= Date.now()) {
+                    Win98UI.alert('La fecha y hora de la alarma ya pasaron. Elige un momento futuro.', {
+                        title: 'Fecha inválida',
+                        icon: 'error'
+                    });
+                    return;
+                }
+
+                alarms.push({
+                    id: 'alarm-' + Date.now(),
+                    label: label,
+                    date: date,
+                    time: time,
+                    enabled: true,
+                    lastFired: ''
+                });
+                saveAlarms();
+                renderAlarms();
+                if (alarmLabelInput) alarmLabelInput.value = '';
+                if (alarmTimeInput) alarmTimeInput.value = '';
+                Win98UI.toast(`Alarma "${label}" programada para ${date} ${time}.`, 'success', 'Alarmas');
+            });
+        }
+
+        // ---------- Temporizador ----------
+        const timerBtn = document.querySelector('#timerBtn');
+        if (timerBtn) {
+            timerBtn.addEventListener('click', function () {
+                updateTimerDisplay();
+                updateTimerControls();
+                openWindow(timerOverlay, '#timerMinutes');
+            });
+        }
+        if (timerStartBtn) timerStartBtn.addEventListener('click', startTimer);
+        if (timerPauseBtn) timerPauseBtn.addEventListener('click', pauseTimer);
+        if (timerResetBtn) timerResetBtn.addEventListener('click', resetTimer);
+
+        // ---------- Cabecera, sonido y placeholders ----------
+        if (notifyBtn) notifyBtn.addEventListener('click', configureNotifications);
+        if (settingsBtn) {
+            settingsBtn.addEventListener('click', function () {
+                Win98UI.alert('La configuración estará disponible próximamente.', {
+                    title: 'Configuración',
+                    icon: 'info'
+                });
+            });
+        }
+
+        function updateSoundButton() {
+            if (!soundToggleBtn) return;
+            const muted = isSoundMuted();
+            soundToggleBtn.textContent = muted ? '🔇' : '🔊';
+            soundToggleBtn.title = muted ? 'Activar sonido' : 'Silenciar sonido';
+            soundToggleBtn.setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar sonido');
+            soundToggleBtn.setAttribute('aria-pressed', String(muted));
+        }
+
+        if (soundToggleBtn) {
+            updateSoundButton();
+            soundToggleBtn.addEventListener('click', function () {
+                const muted = !isSoundMuted();
+                setSoundMuted(muted);
+                updateSoundButton();
+                if (!muted) playDing();
+                Win98UI.toast(muted ? 'Sonido desactivado.' : 'Sonido activado.', 'info', 'Sonido');
+            });
+        }
+
+        document.querySelectorAll('[data-coming-soon]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                Win98UI.toast(`${button.dataset.comingSoon} estará disponible próximamente.`, 'info', 'TaskFlow');
+            });
+        });
+
+        updateTimerDisplay();
+        updateTimerControls();
+        maybeAskNotifications();
+        checkDueTasks();
+
+        window.setInterval(checkDueTasks, 60 * 1000);
+        window.setInterval(function () {
+            const removed = recycleBin.autoClean();
+            if (removed > 0) {
+                refreshRecycleBinUI();
+                if (!recycleBinOverlay.hidden) renderRecycleList();
             }
-        });
+        }, 60 * 60 * 1000);
+
+        if (timerExpiredOnLoad) {
+            Win98UI.toast('El temporizador terminó mientras estabas fuera.', 'warning', 'Temporizador');
+            timerExpiredOnLoad = false;
+        }
     }
 
-    // También validar al enviar el formulario (por si se usa Enter)
-    const form = document.querySelector('.new-task-form');
-    if (form) {
-        form.addEventListener('submit', function (event) {
-            event.preventDefault();
-            if (addTaskBtn) addTaskBtn.click();
-        });
-    }
-
-    // Botón Cancelar: cerrar el formulario y limpiar campos
-    const cancelBtn = document.querySelector('#cancelTaskBtn');
-    const collapseForm = document.querySelector('#newTaskForm');
-    if (cancelBtn) {
-        cancelBtn.addEventListener('click', function () {
-            if (taskNameInput) taskNameInput.value = '';
-            if (taskDescInput) taskDescInput.value = '';
-            if (taskStatusInput) taskStatusInput.value = 'Pendiente';
-            if (taskDateInput) taskDateInput.value = '';
-            if (alertBox) alertBox.classList.add('d-none');
-
-            if (collapseForm) {
-                collapseForm.classList.remove('show');
-                const btnToggle = document.querySelector('.new-task-btn');
-                if (btnToggle) btnToggle.setAttribute('aria-expanded', 'false');
-            }
-
-            console.log('Formulario cancelado y limpiado');
-        });
-    }
-});
+    document.addEventListener('DOMContentLoaded', initApp);
+})();
