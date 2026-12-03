@@ -100,6 +100,48 @@
         }
     }
 
+    // Tono de alarma tipo reloj digital: grupos de "bip bip bip".
+    // Se usa en alarmas y al terminar el temporizador, no en avisos normales.
+    function playAlarmTone() {
+        if (isSoundMuted()) return;
+        try {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtor) return;
+
+            if (!audioContext) audioContext = new AudioCtor();
+            if (audioContext.state === 'suspended') audioContext.resume();
+
+            const now = audioContext.currentTime;
+            const beepDuration = 0.14;
+            const beepGap = 0.10;
+            const groupGap = 0.45;
+            const beepsPerGroup = 4;
+            const groupLength = (beepDuration + beepGap) * beepsPerGroup + groupGap;
+
+            for (let group = 0; group < 3; group++) {
+                for (let index = 0; index < beepsPerGroup; index++) {
+                    const start = now + group * groupLength + index * (beepDuration + beepGap);
+                    const oscillator = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+
+                    oscillator.type = 'square';
+                    oscillator.frequency.setValueAtTime(880, start);
+                    gain.gain.setValueAtTime(0.0001, start);
+                    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.008);
+                    gain.gain.setValueAtTime(0.12, start + beepDuration - 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + beepDuration);
+
+                    oscillator.connect(gain);
+                    gain.connect(audioContext.destination);
+                    oscillator.start(start);
+                    oscillator.stop(start + beepDuration + 0.01);
+                }
+            }
+        } catch (e) {
+            // El navegador puede bloquear el audio; no se interrumpe la UI.
+        }
+    }
+
     function messageBox(options) {
         const config = Object.assign({
             title: 'TaskFlow',
@@ -673,7 +715,7 @@
             ? when.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false })
             : alarm.time;
 
-        playDing();
+        playAlarmTone();
         Win98UI.alert(`Alarma: ${alarm.label}\nHora: ${timeText}`, {
             title: '⏰ Alarma',
             icon: 'warning'
@@ -790,7 +832,7 @@
         updateTimerDisplay();
         updateTimerControls();
 
-        playDing();
+        playAlarmTone();
         Win98UI.alert('El temporizador terminó.', {
             title: '⏱️ Temporizador',
             icon: 'warning'
