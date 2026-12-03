@@ -1191,6 +1191,10 @@
         calendar = new window.FullCalendar.Calendar(el, {
             initialView: 'dayGridMonth',
             locale: 'es',
+            height: window.matchMedia('(min-width: 769px)').matches ? '100%' : 'auto',
+            expandRows: true,
+            fixedWeekCount: false,
+            dayMaxEvents: 3,
             headerToolbar: {
                 left: 'prev,next today',
                 center: 'title',
@@ -1216,6 +1220,24 @@
         });
 
         calendar.render();
+
+        // En escritorio el calendario ocupa la altura restante para que el mes
+        // completo quede visible sin desplazar el panel de widgets.
+        const desktopQuery = window.matchMedia('(min-width: 769px)');
+        const syncCalendarHeight = function () {
+            if (!calendar) return;
+            try {
+                calendar.setOption('height', desktopQuery.matches ? '100%' : 'auto');
+                calendar.updateSize();
+            } catch (e) {
+                // Si el calendario aún no está listo, se queda con su altura actual.
+            }
+        };
+        if (desktopQuery.addEventListener) {
+            desktopQuery.addEventListener('change', syncCalendarHeight);
+        } else if (desktopQuery.addListener) {
+            desktopQuery.addListener(syncCalendarHeight);
+        }
     }
 
     function refreshEventMin() {
@@ -1866,30 +1888,6 @@
             eventForm.addEventListener('submit', function (event) {
                 event.preventDefault();
                 saveEventFromForm();
-            });
-        }
-
-        const todayBtn = document.querySelector('#todayBtn');
-        if (todayBtn) {
-            todayBtn.addEventListener('click', function () {
-                if (calendar) calendar.today();
-                else Win98UI.toast('El calendario no está disponible.', 'warning', 'Calendario');
-            });
-        }
-
-        const monthBtn = document.querySelector('#monthBtn');
-        if (monthBtn) {
-            monthBtn.addEventListener('click', function () {
-                if (calendar) calendar.changeView('dayGridMonth');
-                else Win98UI.toast('El calendario no está disponible.', 'warning', 'Calendario');
-            });
-        }
-
-        const weekBtn = document.querySelector('#weekBtn');
-        if (weekBtn) {
-            weekBtn.addEventListener('click', function () {
-                if (calendar) calendar.changeView('timeGridWeek');
-                else Win98UI.toast('El calendario no está disponible.', 'warning', 'Calendario');
             });
         }
 
