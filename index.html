@@ -22,10 +22,7 @@
             <span>TaskFlow</span>
         </div>
         <div class="header-actions">
-            <button class="icon-btn" type="button" id="notifyBtn" title="Configurar notificaciones" aria-label="Configurar notificaciones" aria-pressed="false">🔔</button>
-            <button class="icon-btn" type="button" id="soundToggleBtn" title="Silenciar sonido" aria-label="Silenciar sonido" aria-pressed="false">🔊</button>
-            <button class="icon-btn" type="button" id="settingsBtn" title="Configuración" aria-label="Configuración">⚙️</button>
-            <a class="icon-btn" href="HTML/Account.html" title="Perfil" aria-label="Abrir cuenta">👤</a>
+            <!-- Acciones movidas al dock derecho -->
         </div>
     </header>
 
@@ -207,7 +204,8 @@
                 <h3>Calendario</h3>
                 <div id="calendar" aria-label="Calendario de eventos"></div>
                 <div class="calendar-actions">
-                    <button class="calendar-btn" type="button" id="addEventBtn">+ Agregar evento</button>
+                    <button class="calendar-btn" type="button" id="deleteEventBtn" title="Eliminar evento">Eliminar evento</button>
+                    <button class="calendar-btn" type="button" id="addEventBtn">Agregar evento</button>
                     <button class="calendar-btn" type="button" id="upcomingBtn">Eventos próximos</button>
                 </div>
             </div>
@@ -223,6 +221,10 @@
                 <span class="recycle-glyph" aria-hidden="true">🗑️</span>
                 <span class="recycle-badge" id="recycleBadge" hidden>0</span>
             </button>
+            <button class="dock-btn" type="button" id="notifyBtn" title="Configurar notificaciones" aria-label="Configurar notificaciones" aria-pressed="false">🔔</button>
+            <button class="dock-btn" type="button" id="soundToggleBtn" title="Silenciar sonido" aria-label="Silenciar sonido" aria-pressed="false">🔊</button>
+            <button class="dock-btn" type="button" id="settingsBtn" title="Configuración" aria-label="Configuración">⚙️</button>
+            <a class="dock-btn" href="HTML/Account.html" title="Perfil" aria-label="Abrir cuenta">👤</a>
         </aside>
     </main>
 
@@ -234,6 +236,27 @@
             <!-- Columna derecha vacía (lista de redes sociales) -->
         </div>
     </footer>
+
+    <!-- ============ VENTANA: ELIMINAR EVENTOS DEL CALENDARIO ============ -->
+    <div class="win-overlay" id="deleteEventOverlay" data-window hidden>
+        <div class="win-window win-window-lg" role="dialog" aria-modal="true" aria-labelledby="deleteEventTitle">
+            <div class="win-titlebar">
+                <span id="deleteEventTitle">🗑️ Eliminar eventos</span>
+                <button class="win-titlebar-btn" type="button" data-close-window aria-label="Cerrar">✕</button>
+            </div>
+            <div class="win-body">
+                <div class="win-toolbar">
+                    <button type="button" id="deleteEventConfirmBtn" disabled>Eliminar seleccionados</button>
+                    <button type="button" id="deleteEventSelectAllBtn">Seleccionar todo</button>
+                    <button type="button" id="deleteEventSelectNoneBtn">Ninguno</button>
+                </div>
+                <div class="delete-event-list" id="deleteEventList" role="listbox" aria-label="Eventos del calendario"></div>
+                <div class="delete-event-footer">
+                    <span id="deleteEventCount">0 seleccionados</span>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- ============ VENTANA: PAPELERA DE RECICLAJE ============ -->
     <div class="win-overlay" id="recycleBinOverlay" data-window hidden>

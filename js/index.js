@@ -210,7 +210,7 @@
             buttons.forEach(function (buttonConfig) {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'win-dialog-btn' + (buttonConfig.primary ? ' primary' : '');
+                button.className = 'win-dialog-btn' + (buttonConfig.primary ? ' primary' : '') + (buttonConfig.class ? ' ' + buttonConfig.class : '');
                 button.textContent = buttonConfig.label;
                 button.dataset.result = buttonConfig.id;
                 if (
@@ -284,8 +284,8 @@
             message: message,
             icon: config.icon,
             buttons: [
-                { id: 'yes', label: config.okLabel || 'Sí', primary: true },
-                { id: 'no', label: config.cancelLabel || 'No' }
+                { id: 'yes', label: config.okLabel || 'Sí', primary: true, class: config.yesClass },
+                { id: 'no', label: config.cancelLabel || 'No', class: config.noClass }
             ],
             defaultButton: 'yes'
         }).then(function (result) {
@@ -395,6 +395,12 @@
 
     function sendBrowserNotification(title, body, options) {
         if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+        try {
+            const enabled = localStorage.getItem('taskFlowNotificationsEnabled');
+            if (enabled === '0') return false;
+        } catch (e) {
+            // Sin persistencia: se asume activado.
+        }
 
         const config = Object.assign({}, options || {});
         try {
@@ -981,18 +987,86 @@
     }
 
     async function configureNotifications() {
+        const supported = 'Notification' in window;
+
+        // Si el navegador no soporta notificaciones, avisar y salir.
+        if (!supported) {
+            await winAlert('Tu navegador no admite notificaciones. Se usarán avisos dentro de la app.', {
+                icon: 'warning',
+                title: 'Notificaciones'
+            });
+            return;
+        }
+
+        // Leer el estado guardado localmente (toggle manual del usuario).
+        let enabled = true;
+        try {
+            const val = localStorage.getItem('taskFlowNotificationsEnabled');
+            enabled = val !== '0'; // por defecto está activado si no hay valor guardado
+        } catch (e) {
+            // Sin persistencia: se asume activado.
+        }
+
+        // Si están activadas, desactivarlas.
+        if (enabled) {
+            try {
+                localStorage.setItem('taskFlowNotificationsEnabled', '0');
+            } catch (e) {
+                // Sin persistencia.
+            }
+            updateNotifyButton('denied');
+            Win98UI.toast('Notificaciones desactivadas.', 'info', 'Notificaciones');
+            return;
+        }
+
+        // Si están desactivadas, intentar activarlas.
+        if (Notification.permission === 'denied') {
+            await winAlert('Las notificaciones están bloqueadas en este navegador. TaskFlow usará avisos dentro de la app. Puedes habilitarlas desde los ajustes del sitio.', {
+                icon: 'warning',
+                title: 'Notificaciones bloqueadas'
+            });
+            updateNotifyButton('denied');
+            return;
+        }
+
+        // Pedir permiso para activar.
         try {
             localStorage.setItem(NOTIFY_ASKED_KEY, '1');
         } catch (e) {
             // Sin persistencia: se preguntará de nuevo en otra sesión.
         }
 
-        const permission = await ensureNotificationPermission();
-        updateNotifyButton(permission);
+        const accepted = await winConfirm('¿Quieres que TaskFlow te avise de tareas próximas a vencer y de tus alarmas? Puedes cambiar esto cuando quieras.', {
+            icon: 'question',
+            title: 'Activar notificaciones',
+            okLabel: 'Sí, activar',
+            cancelLabel: 'Ahora no',
+            yesClass: 'btn-activate',
+            noClass: 'btn-cancel'
+        });
 
-        if (permission === 'granted') {
-            Win98UI.toast('Notificaciones del navegador activadas.', 'success', 'Notificaciones');
-            checkDueTasks();
+        if (!accepted) {
+            updateNotifyButton('default');
+            return;
+        }
+
+        try {
+            const permission = await Notification.requestPermission();
+            updateNotifyButton(permission);
+
+            if (permission === 'granted') {
+                try {
+                    localStorage.setItem('taskFlowNotificationsEnabled', '1');
+                } catch (e) {
+                    // Sin persistencia.
+                }
+                Win98UI.toast('Notificaciones del navegador activadas.', 'success', 'Notificaciones');
+                checkDueTasks();
+            } else {
+                Win98UI.toast('No se activaron las notificaciones. Seguirán apareciendo avisos dentro de la app.', 'info', 'Notificaciones');
+            }
+        } catch (e) {
+            updateNotifyButton('default');
         }
     }
 
@@ -1891,7 +1965,15 @@
             });
         }
 
-        const upcomingBtn = document.querySelector('#upcomingBtn');
+        const deleteEventBtn = document.querySelector('#deleteEventBtn');
+        if (deleteEventBtn) {
+            deleteEventBtn.addEventListener('click', openDeleteEventDialog);
+        }
+
+        initDeleteEventDialog();
+
+const upcomingBtn = document.querySelector('#upcomingBtn');
+
         if (upcomingBtn) upcomingBtn.addEventListener('click', showUpcoming);
 
         // ---------- Alarmas ----------
@@ -2047,3 +2129,170 @@
 
     document.addEventListener('DOMContentLoaded', initApp);
 })();
+
+
+
+
+
+
+
+
+
+
+// ============================================================
+// Di�logo: Eliminar eventos del calendario (checklist)
+// ============================================================
+let deleteEventSelectedIds = new Set();
+
+function openDeleteEventDialog() {
+    const overlay = document.getElementById('deleteEventOverlay');
+    const listEl = document.getElementById('deleteEventList');
+    const confirmBtn = document.getElementById('deleteEventConfirmBtn');
+    const countEl = document.getElementById('deleteEventCount');
+
+    if (!overlay || !listEl) return;
+
+    deleteEventSelectedIds.clear();
+    renderDeleteEventList(listEl, confirmBtn, countEl);
+    openWindow(overlay, '#deleteEventConfirmBtn');
+}
+
+function renderDeleteEventList(listEl, confirmBtn, countEl) {
+    const events = getEvents();
+    listEl.innerHTML = '';
+
+    if (!events.length) {
+        const empty = document.createElement('div');
+        empty.className = 'delete-event-empty';
+        empty.textContent = 'No hay eventos en el calendario.';
+        listEl.appendChild(empty);
+        confirmBtn.disabled = true;
+        countEl.textContent = '0 seleccionados';
+        return;
+    }
+
+    events.forEach(function (event) {
+        const id = String(event.id);
+        const isSelected = deleteEventSelectedIds.has(id);
+        const item = document.createElement('div');
+        item.className = 'delete-event-item' + (isSelected ? ' selected' : '');
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = isSelected;
+        checkbox.addEventListener('change', function () {
+            if (checkbox.checked) {
+                deleteEventSelectedIds.add(id);
+            } else {
+                deleteEventSelectedIds.delete(id);
+            }
+            item.classList.toggle('selected', checkbox.checked);
+            item.setAttribute('aria-selected', checkbox.checked);
+            updateDeleteEventUI(confirmBtn, countEl);
+        });
+
+        const title = document.createElement('span');
+        title.className = 'delete-event-title';
+        title.textContent = event.title || '(sin t�tulo)';
+
+        const start = String(event.start || '');
+        const datePart = start.slice(0, 10);
+        const dateSpan = document.createElement('span');
+        dateSpan.className = 'delete-event-date';
+        dateSpan.textContent = datePart ? datePart : '';
+
+        item.appendChild(checkbox);
+        item.appendChild(title);
+        item.appendChild(dateSpan);
+        listEl.appendChild(item);
+    });
+
+    updateDeleteEventUI(confirmBtn, countEl);
+}
+
+function updateDeleteEventUI(confirmBtn, countEl) {
+    const count = deleteEventSelectedIds.size;
+    confirmBtn.disabled = count === 0;
+    countEl.textContent = count + ' seleccionado' + (count !== 1 ? 's' : '');
+}
+
+function deleteSelectedEvents() {
+    if (deleteEventSelectedIds.size === 0) return;
+
+    Win98UI.confirm('�Eliminar ' + deleteEventSelectedIds.size + ' evento(s) seleccionado(s)?', {
+        title: 'Eliminar eventos',
+        icon: 'question',
+        okLabel: 'Eliminar',
+        cancelLabel: 'Cancelar'
+    }).then(function (confirmed) {
+        if (!confirmed) return;
+
+        const remaining = getEvents().filter(function (event) {
+            return !deleteEventSelectedIds.has(String(event.id));
+        });
+        saveEvents(remaining);
+
+        if (calendar) {
+            deleteEventSelectedIds.forEach(function (id) {
+                const ev = calendar.getEventById(id);
+                if (ev) ev.remove();
+            });
+        }
+
+        deleteEventSelectedIds.clear();
+        const overlay = document.getElementById('deleteEventOverlay');
+        const listEl = document.getElementById('deleteEventList');
+        const confirmBtn = document.getElementById('deleteEventConfirmBtn');
+        const countEl = document.getElementById('deleteEventCount');
+        if (listEl) renderDeleteEventList(listEl, confirmBtn, countEl);
+
+        Win98UI.toast('Evento(s) eliminado(s).', 'info', 'Calendario');
+    });
+}
+
+function initDeleteEventDialog() {
+    const overlay = document.getElementById('deleteEventOverlay');
+    const listEl = document.getElementById('deleteEventList');
+    const confirmBtn = document.getElementById('deleteEventConfirmBtn');
+    const selectAllBtn = document.getElementById('deleteEventSelectAllBtn');
+    const selectNoneBtn = document.getElementById('deleteEventSelectNoneBtn');
+    const countEl = document.getElementById('deleteEventCount');
+
+    if (!overlay) return;
+
+    overlay.querySelectorAll('[data-close-window]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            overlay.hidden = true;
+        });
+    });
+
+    overlay.addEventListener('click', function (e) {
+        if (e.target === overlay) overlay.hidden = true;
+    });
+
+    if (confirmBtn) {
+        confirmBtn.addEventListener('click', deleteSelectedEvents);
+    }
+
+    if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', function () {
+            const events = getEvents();
+            events.forEach(function (event) {
+                deleteEventSelectedIds.add(String(event.id));
+            });
+            renderDeleteEventList(listEl, confirmBtn, countEl);
+        });
+    }
+
+    if (selectNoneBtn) {
+        selectNoneBtn.addEventListener('click', function () {
+            deleteEventSelectedIds.clear();
+            renderDeleteEventList(listEl, confirmBtn, countEl);
+        });
+    }
+}
+
+
+
