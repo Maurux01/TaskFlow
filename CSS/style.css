@@ -1308,6 +1308,35 @@ a {
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
 }
 
+/* Botones de la papelera de eventos - toolbar */
+.win-toolbar .danger {
+    background: #8b0000;
+    color: #ffffff;
+    border: 2px outset #c0c0c0;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+    flex: 1;
+    padding: 3px 6px;
+}
+
+.win-toolbar .danger:hover {
+    background: #a70000;
+    border: 2px inset #c0c0c0;
+}
+
+.win-toolbar .restore {
+    background: #005f5f;
+    color: #ffffff;
+    border: 2px outset #c0c0c0;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+    flex: 1;
+    padding: 3px 6px;
+}
+
+.win-toolbar .restore:hover {
+    background: #007a7a;
+    border: 2px inset #c0c0c0;
+}
+
 .win-dialog-btn:not(.primary):hover {
     background: #2f7d32;
     border-color: #e0e0e0 #808080 #808080 #e0e0e0;

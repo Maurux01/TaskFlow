@@ -2256,6 +2256,8 @@ function getDeleteEventControls() {
         activeList: document.getElementById('deleteEventActiveList'),
         binList: document.getElementById('deleteEventList'),
         confirmBtn: document.getElementById('deleteEventBtnConfirm'),
+        restoreBtn: document.getElementById('restoreEventBtn'),
+        binDeleteBtn: document.getElementById('deleteEventBinDeleteBtn'),
         purgeBtn: document.getElementById('deleteEventPurgeBtn'),
         emptyBtn: document.getElementById('deleteEventEmptyBtn'),
         countEl: document.getElementById('deleteEventCount')
@@ -2363,8 +2365,8 @@ function updateDeleteEventUI() {
     const controls = getDeleteEventControls();
 
     if (controls.confirmBtn) controls.confirmBtn.disabled = activeEventSelectedIds.size === 0;
-    if (controls.purgeBtn) controls.purgeBtn.disabled = deletedEventSelectedIds.size === 0;
-    if (controls.emptyBtn) controls.emptyBtn.disabled = eventBin.items.length === 0;
+    if (controls.restoreBtn) controls.restoreBtn.disabled = deletedEventSelectedIds.size === 0;
+    if (controls.binDeleteBtn) controls.binDeleteBtn.disabled = deletedEventSelectedIds.size === 0;
     if (controls.countEl) {
         controls.countEl.textContent = deletedEventSelectedIds.size + ' seleccionado' + (deletedEventSelectedIds.size !== 1 ? 's' : '');
     }
@@ -2436,6 +2438,59 @@ function emptyEventBin() {
     });
 }
 
+function purgeSelectedEventsFromBin() {
+    if (!deletedEventSelectedIds.size) return;
+    const ids = Array.from(deletedEventSelectedIds);
+
+    Win98UI.confirm(`¿Eliminar permanentemente ${ids.length} evento(s) de la papelera? Esta acción no se puede deshacer.`, {
+        title: 'Eliminar permanentemente',
+        icon: 'warning',
+        okLabel: 'Eliminar',
+        cancelLabel: 'Cancelar'
+    }).then(function (confirmed) {
+        if (!confirmed) return;
+        eventBin.remove(ids);
+        deletedEventSelectedIds.clear();
+        renderDeletedEventList();
+        Win98UI.toast(`${ids.length} evento(s) eliminados de la papelera.`, 'warning', 'Calendario');
+    });
+}
+
+function restoreSelectedEvents() {
+    if (!deletedEventSelectedIds.size) return;
+    const ids = Array.from(deletedEventSelectedIds);
+    const events = eventBin.items.filter(function (event) {
+        return ids.includes(String(event.id));
+    });
+    if (!events.length) return;
+
+    // Restore each event: remove deletedAt and add back to calendar events
+    const currentEvents = getEvents();
+    events.forEach(function (event) {
+        // Create a restored event without the deletedAt timestamp
+        const restored = {
+            id: event.id,
+            title: event.title,
+            start: event.start,
+            allDay: event.allDay
+        };
+        currentEvents.push(restored);
+        // Remove from bin
+        eventBin.remove([event.id]);
+    });
+    saveEvents(currentEvents);
+
+    // Refresh UIs
+    activeEventSelectedIds.clear();
+    renderActiveEventList();
+    renderDeletedEventList();
+    if (calendar) calendar.addEvent(events[0]); // Add first restored event to calendar
+    // Re-render the calendar
+    if (calendar) calendar.render();
+
+    Win98UI.toast(`${events.length} evento(s) restaurado(s) al calendario.`, 'success', 'Calendario');
+}
+
 function initDeleteEventDialog() {
     const controls = getDeleteEventControls();
     const overlay = controls.overlay;
@@ -2455,8 +2510,10 @@ function initDeleteEventDialog() {
 
     if (controls.confirmBtn) controls.confirmBtn.addEventListener('click', moveSelectedEventsToBin);
     if (controls.restoreBtn) controls.restoreBtn.addEventListener('click', restoreSelectedEvents);
-    if (controls.purgeBtn) controls.purgeBtn.addEventListener('click', purgeSelectedEvents);
-    if (controls.emptyBtn) controls.emptyBtn.addEventListener('click', emptyEventBin);
+    if (controls.binDeleteBtn) controls.binDeleteBtn.addEventListener('click', purgeSelectedEventsFromBin);
+    // Purge and empty buttons are removed from UI, but keep references for safety
+    if (controls.purgeBtn) controls.purgeBtn.addEventListener('click', function () { Win98UI.toast('Esta acción ha sido eliminada de la interfaz.', 'info', 'Calendario'); });
+    if (controls.emptyBtn) controls.emptyBtn.addEventListener('click', function () { Win98UI.toast('Esta acción ha sido eliminada de la interfaz.', 'info', 'Calendario'); });
 
     const selectAllActive = document.getElementById('deleteEventSelectAllActiveBtn');
     if (selectAllActive) {
