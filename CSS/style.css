@@ -298,6 +298,67 @@ main {
   background: #800000;
 }
 
+/* Aceptar (verde) y Cancelar (rojo) con los mismos colores de los diálogos Win98 */
+.form-actions .btn-accept,
+.form-actions button.btn-accept {
+  background: #006400;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.form-actions .btn-accept:hover,
+.form-actions button.btn-accept:hover {
+  background: #2f7d32;
+  border-color: #e0e0e0 #808080 #808080 #e0e0e0;
+}
+
+.form-actions .btn-accept:active,
+.form-actions button.btn-accept:active {
+  border-style: inset;
+  padding: 4px 7px 2px 9px;
+  background: #006400;
+}
+
+/* Todo botón "Agregar" comparte el mismo verde llamativo */
+button.btn-accept,
+button[id^="add"] {
+  background: #006400;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+button.btn-accept:hover,
+button[id^="add"]:hover {
+  background: #2f7d32;
+  border-color: #e0e0e0 #808080 #808080 #e0e0e0;
+}
+
+button.btn-accept:active,
+button[id^="add"]:active {
+  border-style: inset;
+  background: #006400;
+}
+
+.form-actions .btn-cancel,
+.form-actions button.btn-cancel {
+  background: #800000;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.form-actions .btn-cancel:hover,
+.form-actions button.btn-cancel:hover {
+  background: #a4262c;
+  border-color: #e0e0e0 #808080 #808080 #e0e0e0;
+}
+
+.form-actions .btn-cancel:active,
+.form-actions button.btn-cancel:active {
+  border-style: inset;
+  padding: 4px 7px 2px 9px;
+  background: #800000;
+}
+
 .task-desc {
   margin: 2px 0;
   font-size: 10px;
@@ -377,15 +438,17 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 8px;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 8px;
   background: #000080;
   color: #ffffff;
   border: 2px outset #c0c0c0;
+  border-radius: 0;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: bold;
   cursor: default;
-  border-radius: 0;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
 }
 
@@ -396,8 +459,13 @@ main {
 
 .new-task-btn:active {
   border-style: inset;
-  padding: 4px 7px 2px 9px;
+  padding: 6px 7px 4px 9px;
   background: #000080;
+}
+
+.new-task-btn:focus-visible {
+  outline: 1px dotted #ffffff;
+  outline-offset: -5px;
 }
 
 .new-task-btn span:first-child {
@@ -405,9 +473,19 @@ main {
 }
 
 .plus-icon {
-  font-weight: bold;
-  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  background: #ffffff;
+  color: #000080;
+  border: 2px inset #c0c0c0;
   font-size: 14px;
+  font-weight: bold;
+  line-height: 1;
+  text-shadow: none;
 }
 
 /* ---------- widgets ---------- */
@@ -576,7 +654,8 @@ main {
 
 #upcomingBtn {
   background: #d9a400;
-  color: #3a2b00;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45);
 }
 
 #upcomingBtn:hover {
@@ -620,6 +699,19 @@ main {
 }
 
 /* ---------- Diálogo: Eliminar eventos del calendario ---------- */
+.delete-event-section + .delete-event-section {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #808080;
+}
+
+.delete-event-heading {
+    margin: 0 0 4px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #000080;
+}
+
 .delete-event-list {
     min-height: 200px;
     max-height: 300px;
@@ -1074,6 +1166,15 @@ a {
     cursor: default;
 }
 
+/* La X de cerrar se pone roja al pasar el mouse */
+.win-titlebar-btn:hover,
+.login-close:hover,
+.header-actions .icon-btn:hover {
+    background: #a4262c;
+    color: #ffffff;
+    border-color: #e08f93 #6f151a #6f151a #e08f93;
+}
+
 .win-titlebar-btn:active {
     border-style: inset;
     padding: 0;
@@ -1309,6 +1410,8 @@ a {
 /* ---------- Papelera de reciclaje ---------- */
 .recycle-dock {
     position: relative;
+    background: #ffffff;
+    border: 2px inset #c0c0c0;
 }
 
 .recycle-glyph {
@@ -1317,17 +1420,19 @@ a {
     justify-content: center;
     width: 100%;
     height: 100%;
-    color: #ffffff;
-    filter: invert(1) grayscale(1) brightness(4) contrast(8);
+    font-size: 18px;
+    line-height: 1;
+    filter: none;
+    opacity: 1;
 }
 
 .recycle-dock.is-empty .recycle-glyph {
-    opacity: 0.6;
-    filter: invert(1) grayscale(1) brightness(4) contrast(8) grayscale(1);
+    filter: grayscale(0.55);
+    opacity: 0.85;
 }
 
-.recycle-dock:hover .recycle-glyph {
-    filter: invert(1) grayscale(1) brightness(4) contrast(8);
+.recycle-dock:hover {
+    background: #ffffe1;
 }
 
 .recycle-badge {
@@ -1447,6 +1552,90 @@ a {
     font-size: 10px;
     background: #ffffff;
     border: 2px inset #c0c0c0;
+}
+
+/* ---------- Botones de la papelera de eventos (colores por acción + texto blanco) ---------- */
+#deleteEventRestoreBtn,
+#deleteEventBtnConfirm,
+#deleteEventPurgeBtn,
+#deleteEventEmptyBtn,
+#deleteEventSelectAllBtn,
+#deleteEventSelectNoneBtn,
+#deleteEventSelectAllActiveBtn,
+#deleteEventSelectNoneActiveBtn {
+    color: #ffffff;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Restaurar: verde "hecho", el mismo tono que Mark As Done */
+#deleteEventRestoreBtn {
+    background: #2f7d32;
+    border-color: #8fd49a #1b5e20 #1b5e20 #8fd49a;
+}
+
+#deleteEventRestoreBtn:hover {
+    background: #3a8f3d;
+}
+
+#deleteEventRestoreBtn:active {
+    border-color: #1b5e20 #8fd49a #8fd49a #1b5e20;
+}
+
+/* Mover a papelera: rojo de eliminación */
+#deleteEventBtnConfirm {
+    background: #a4262c;
+    border-color: #e08f93 #6f151a #6f151a #e08f93;
+}
+
+#deleteEventBtnConfirm:hover {
+    background: #b53036;
+}
+
+#deleteEventBtnConfirm:active {
+    border-color: #6f151a #e08f93 #e08f93 #6f151a;
+}
+
+/* Eliminar permanentemente: rojo oscuro */
+#deleteEventPurgeBtn {
+    background: #800000;
+    border-color: #e08f93 #6f151a #6f151a #e08f93;
+}
+
+#deleteEventPurgeBtn:hover {
+    background: #9e1a20;
+}
+
+#deleteEventPurgeBtn:active {
+    border-color: #6f151a #e08f93 #e08f93 #6f151a;
+}
+
+/* Borrar todo: rojo intenso, peligro máximo */
+#deleteEventEmptyBtn {
+    background: #6f151a;
+    border-color: #c97a7f #4a0d10 #4a0d10 #c97a7f;
+}
+
+#deleteEventEmptyBtn:hover {
+    background: #8c1d22;
+}
+
+#deleteEventEmptyBtn:active {
+    border-color: #4a0d10 #c97a7f #c97a7f #4a0d10;
+}
+
+/* Botones de selección: azul Win98 clásico */
+#deleteEventSelectAllBtn,
+#deleteEventSelectNoneBtn,
+#deleteEventSelectAllActiveBtn,
+#deleteEventSelectNoneActiveBtn {
+    background: #000080;
+}
+
+#deleteEventSelectAllBtn:hover,
+#deleteEventSelectNoneBtn:hover,
+#deleteEventSelectAllActiveBtn:hover,
+#deleteEventSelectNoneActiveBtn:hover {
+    background: #1084d0;
 }
 
 /* ---------- Botones de la papelera (Win98 con colores de acción) ---------- */
@@ -1819,7 +2008,7 @@ textarea:focus-visible {
 
     .recycle-dock {
         margin-top: 0;
-        margin-left: auto;
+        margin-left: 0;
     }
 
     .task-card-actions button,

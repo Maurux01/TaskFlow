@@ -343,7 +343,15 @@ class RecycleBin {
 
     remove(binId) {
         this.items = this.items.filter((item) => String(item.id) !== String(binId));
-        this.save();
+        if (!this.items.length) {
+            try {
+                localStorage.removeItem(RECYCLE_BIN_KEY);
+            } catch (e) {
+                console.warn('No se pudo limpiar la papelera:', e);
+            }
+        } else {
+            this.save();
+        }
     }
 
     restore(binId, taskManager) {
@@ -376,7 +384,11 @@ class RecycleBin {
     empty() {
         const count = this.items.length;
         this.items = [];
-        this.save();
+        try {
+            localStorage.removeItem(RECYCLE_BIN_KEY);
+        } catch (e) {
+            console.warn('No se pudo vaciar la papelera:', e);
+        }
         return count;
     }
 
@@ -393,7 +405,17 @@ class RecycleBin {
         });
 
         const removed = before - this.items.length;
-        if (removed > 0) this.save();
+        if (removed > 0) {
+            if (!this.items.length) {
+                try {
+                    localStorage.removeItem(RECYCLE_BIN_KEY);
+                } catch (e) {
+                    console.warn('No se pudo limpiar la papelera:', e);
+                }
+            } else {
+                this.save();
+            }
+        }
         return removed;
     }
 

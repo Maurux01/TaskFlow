@@ -210,7 +210,18 @@
             buttons.forEach(function (buttonConfig) {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'win-dialog-btn' + (buttonConfig.primary ? ' primary' : '') + (buttonConfig.class ? ' ' + buttonConfig.class : '');
+
+                // Coherencia de colores: aceptar siempre verde, cancelar siempre rojo.
+                const label = String(buttonConfig.label || '').trim().toLowerCase();
+                const isCancel = /^(cancelar|cancel|ahora no|no)$/.test(label);
+                const isAccept = buttonConfig.primary && !isCancel;
+                const extraClass = buttonConfig.class
+                    ? buttonConfig.class
+                    : (isCancel ? 'btn-cancel' : '');
+
+                button.className = 'win-dialog-btn'
+                    + (isAccept ? ' primary' : '')
+                    + (extraClass ? ' ' + extraClass : '');
                 button.textContent = buttonConfig.label;
                 button.dataset.result = buttonConfig.id;
                 if (
@@ -260,7 +271,12 @@
                 }
             });
 
+            // Se mide y ancla antes de insertarlo para que aparezca ya sobre
+            // el calendario, sin moverse desde el centro de la pantalla.
+            overlay.style.display = 'flex';
             document.body.appendChild(overlay);
+            positionWindowOverCalendar(overlay);
+            overlay.style.display = '';
             if (defaultButton) defaultButton.focus();
         });
     }
@@ -436,6 +452,7 @@
     // ============================================================
 
     const EVENTS_KEY = 'taskFlowEvents';
+    const EVENT_BIN_KEY = 'taskFlowEventBin';
     const ALARMS_KEY = 'taskFlowAlarms';
     const TIMER_KEY = 'taskFlowTimer';
     const NOTIFIED_KEY = 'taskFlowNotifiedTasks';
@@ -544,10 +561,42 @@
 
     const returnFocusMap = new WeakMap();
 
+    // Coloca el modal encima de la zona del calendario en lugar del centro
+    // de la pantalla. Se recalcula al abrir y al redimensionar la ventana.
+    function positionWindowOverCalendar(overlay) {
+        if (!overlay) return;
+        const dialog = overlay.querySelector('.win-window');
+        const calendarPanel = document.querySelector('.calendar-panel');
+        if (!dialog || !calendarPanel) return;
+
+        const calRect = calendarPanel.getBoundingClientRect();
+        const viewportCenterX = window.innerWidth / 2;
+        const viewportCenterY = window.innerHeight / 2;
+
+        const offsetX = calRect.left + calRect.width / 2 - viewportCenterX;
+        const offsetY = calRect.top + calRect.height / 2 - viewportCenterY;
+
+        // El modal se ancla con position absolute a la posición final del
+        // calendario, así aparece ahí desde el primer frame (sin desplazarse).
+        const maxX = Math.max(0, window.innerWidth - dialog.offsetWidth) / 2 - 8;
+        const maxY = Math.max(0, window.innerHeight - dialog.offsetHeight) / 2 - 8;
+        const safeX = Math.max(-maxX, Math.min(maxX, offsetX));
+        const safeY = Math.max(-maxY, Math.min(maxY, offsetY));
+
+        dialog.style.transform = 'none';
+        dialog.style.position = 'absolute';
+        dialog.style.left = `calc(50% + ${safeX}px)`;
+        dialog.style.top = `calc(50% + ${safeY}px)`;
+        dialog.style.marginLeft = `-${dialog.offsetWidth / 2}px`;
+        dialog.style.marginTop = `-${dialog.offsetHeight / 2}px`;
+    }
+
     function openWindow(overlay, focusSelector) {
         if (!overlay) return;
         returnFocusMap.set(overlay, document.activeElement);
+        // Posicionar antes de mostrar evita que se vea el salto desde el centro.
         overlay.hidden = false;
+        positionWindowOverCalendar(overlay);
 
         const target = focusSelector
             ? overlay.querySelector(focusSelector)
@@ -1269,28 +1318,21 @@
             expandRows: true,
             fixedWeekCount: false,
             dayMaxEvents: 3,
+            // El calendario es solo lectura: crear y eliminar eventos se hace
+            // únicamente desde los botones ("Agregar evento" / "Eliminar evento").
+            selectable: false,
+            editable: false,
+            eventStartEditable: false,
+            eventDurationEditable: false,
+            eventClick: function (info) {
+                info.jsEvent.preventDefault();
+            },
             headerToolbar: {
                 left: 'prev,next today',
                 center: 'title',
                 right: 'dayGridMonth,timeGridWeek'
             },
-            events: getEvents(),
-            eventClick: function (info) {
-                Win98UI.confirm(`¿Eliminar el evento "${info.event.title}"?`, {
-                    title: 'Eliminar evento',
-                    icon: 'question',
-                    okLabel: 'Eliminar',
-                    cancelLabel: 'Cancelar'
-                }).then(function (confirmed) {
-                    if (!confirmed) return;
-                    const remaining = getEvents().filter(function (event) {
-                        return String(event.id) !== String(info.event.id);
-                    });
-                    saveEvents(remaining);
-                    info.event.remove();
-                    Win98UI.toast('Evento eliminado.', 'info', 'Calendario');
-                });
-            }
+            events: getEvents()
         });
 
         calendar.render();
@@ -1778,6 +1820,9 @@
         document.querySelectorAll('.win-overlay[data-window]').forEach(wireWindow);
         window.addEventListener('resize', function () {
             if (!recycleBinOverlay.hidden) renderRecycleList();
+            document.querySelectorAll('.win-overlay:not([hidden])').forEach(function (overlay) {
+                positionWindowOverCalendar(overlay);
+            });
         });
 
         // ---------- Tareas guardadas ----------
@@ -2128,7 +2173,7 @@ const upcomingBtn = document.querySelector('#upcomingBtn');
     }
 
     document.addEventListener('DOMContentLoaded', initApp);
-})();
+
 
 
 
@@ -2140,127 +2185,263 @@ const upcomingBtn = document.querySelector('#upcomingBtn');
 
 
 // ============================================================
-// Di�logo: Eliminar eventos del calendario (checklist)
+// Papelera de eventos del calendario
+// Los eventos eliminados se guardan aquí y pueden restaurarse o
+// borrarse definitivamente desde el diálogo "Eliminar evento".
 // ============================================================
-let deleteEventSelectedIds = new Set();
 
-function openDeleteEventDialog() {
-    const overlay = document.getElementById('deleteEventOverlay');
-    const listEl = document.getElementById('deleteEventList');
-    const confirmBtn = document.getElementById('deleteEventConfirmBtn');
-    const countEl = document.getElementById('deleteEventCount');
+const eventBin = {
+    items: [],
 
-    if (!overlay || !listEl) return;
+    load: function () {
+        try {
+            const raw = localStorage.getItem(EVENT_BIN_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            this.items = Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            this.items = [];
+        }
+        return this.items;
+    },
 
-    deleteEventSelectedIds.clear();
-    renderDeleteEventList(listEl, confirmBtn, countEl);
-    openWindow(overlay, '#deleteEventConfirmBtn');
+    save: function () {
+        try {
+            localStorage.setItem(EVENT_BIN_KEY, JSON.stringify(this.items));
+        } catch (e) {
+            console.warn('No se pudo guardar la papelera de eventos:', e);
+        }
+    },
+
+    add: function (event) {
+        if (!event) return;
+        const copy = Object.assign({}, event, { deletedAt: new Date().toISOString() });
+        this.items.unshift(copy);
+        this.save();
+    },
+
+    remove: function (ids) {
+        const set = new Set(ids.map(String));
+        this.items = this.items.filter(function (item) {
+            return !set.has(String(item.id));
+        });
+        if (!this.items.length) {
+            try {
+                localStorage.removeItem(EVENT_BIN_KEY);
+            } catch (e) {
+                console.warn('No se pudo limpiar la papelera de eventos:', e);
+            }
+        } else {
+            this.save();
+        }
+    },
+
+    empty: function () {
+        const count = this.items.length;
+        this.items = [];
+        try {
+            localStorage.removeItem(EVENT_BIN_KEY);
+        } catch (e) {
+            console.warn('No se pudo vaciar la papelera de eventos:', e);
+        }
+        return count;
+    }
+};
+
+let activeEventSelectedIds = new Set();
+let deletedEventSelectedIds = new Set();
+
+function getDeleteEventControls() {
+    return {
+        overlay: document.getElementById('deleteEventOverlay'),
+        activeList: document.getElementById('deleteEventActiveList'),
+        binList: document.getElementById('deleteEventList'),
+        confirmBtn: document.getElementById('deleteEventBtnConfirm'),
+        purgeBtn: document.getElementById('deleteEventPurgeBtn'),
+        emptyBtn: document.getElementById('deleteEventEmptyBtn'),
+        countEl: document.getElementById('deleteEventCount')
+    };
 }
 
-function renderDeleteEventList(listEl, confirmBtn, countEl) {
-    const events = getEvents();
+function openDeleteEventDialog() {
+    const controls = getDeleteEventControls();
+    if (!controls.overlay) return;
+
+    eventBin.load();
+    activeEventSelectedIds.clear();
+    deletedEventSelectedIds.clear();
+    renderActiveEventList();
+    renderDeletedEventList();
+    openWindow(controls.overlay, '#deleteEventBtnConfirm');
+}
+
+function buildEventRow(event, isSelected, onToggle) {
+    const id = String(event.id);
+    const item = document.createElement('div');
+    item.className = 'delete-event-item' + (isSelected ? ' selected' : '');
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = isSelected;
+    checkbox.setAttribute('aria-label', 'Seleccionar evento ' + (event.title || 'sin título'));
+    checkbox.addEventListener('change', function () {
+        onToggle(id, checkbox.checked);
+        item.classList.toggle('selected', checkbox.checked);
+        item.setAttribute('aria-selected', String(checkbox.checked));
+        updateDeleteEventUI();
+    });
+    item.addEventListener('click', function (e) {
+        if (e.target === checkbox) return;
+        checkbox.checked = !checkbox.checked;
+        checkbox.dispatchEvent(new Event('change'));
+    });
+
+    const title = document.createElement('span');
+    title.className = 'delete-event-title';
+    title.textContent = event.title || '(sin título)';
+
+    const start = String(event.start || '');
+    const dateSpan = document.createElement('span');
+    dateSpan.className = 'delete-event-date';
+    dateSpan.textContent = start.slice(0, 10) || (event.deletedAt ? String(event.deletedAt).slice(0, 10) : '');
+
+    item.appendChild(checkbox);
+    item.appendChild(title);
+    item.appendChild(dateSpan);
+    return item;
+}
+
+function renderActiveEventList() {
+    const controls = getDeleteEventControls();
+    const listEl = controls.activeList;
+    if (!listEl) return;
+
     listEl.innerHTML = '';
+    const events = getEvents();
 
     if (!events.length) {
         const empty = document.createElement('div');
         empty.className = 'delete-event-empty';
         empty.textContent = 'No hay eventos en el calendario.';
         listEl.appendChild(empty);
-        confirmBtn.disabled = true;
-        countEl.textContent = '0 seleccionados';
-        return;
-    }
-
-    events.forEach(function (event) {
-        const id = String(event.id);
-        const isSelected = deleteEventSelectedIds.has(id);
-        const item = document.createElement('div');
-        item.className = 'delete-event-item' + (isSelected ? ' selected' : '');
-        item.setAttribute('role', 'option');
-        item.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = isSelected;
-        checkbox.addEventListener('change', function () {
-            if (checkbox.checked) {
-                deleteEventSelectedIds.add(id);
-            } else {
-                deleteEventSelectedIds.delete(id);
-            }
-            item.classList.toggle('selected', checkbox.checked);
-            item.setAttribute('aria-selected', checkbox.checked);
-            updateDeleteEventUI(confirmBtn, countEl);
+    } else {
+        events.forEach(function (event) {
+            listEl.appendChild(buildEventRow(event, activeEventSelectedIds.has(String(event.id)), function (id, checked) {
+                if (checked) activeEventSelectedIds.add(id);
+                else activeEventSelectedIds.delete(id);
+            }));
         });
+    }
+    updateDeleteEventUI();
+}
 
-        const title = document.createElement('span');
-        title.className = 'delete-event-title';
-        title.textContent = event.title || '(sin t�tulo)';
+function renderDeletedEventList() {
+    const controls = getDeleteEventControls();
+    const listEl = controls.binList;
+    if (!listEl) return;
 
-        const start = String(event.start || '');
-        const datePart = start.slice(0, 10);
-        const dateSpan = document.createElement('span');
-        dateSpan.className = 'delete-event-date';
-        dateSpan.textContent = datePart ? datePart : '';
+    listEl.innerHTML = '';
 
-        item.appendChild(checkbox);
-        item.appendChild(title);
-        item.appendChild(dateSpan);
-        listEl.appendChild(item);
+    if (!eventBin.items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'delete-event-empty';
+        empty.textContent = 'La papelera de eventos está vacía.';
+        listEl.appendChild(empty);
+    } else {
+        eventBin.items.forEach(function (event) {
+            listEl.appendChild(buildEventRow(event, deletedEventSelectedIds.has(String(event.id)), function (id, checked) {
+                if (checked) deletedEventSelectedIds.add(id);
+                else deletedEventSelectedIds.delete(id);
+            }));
+        });
+    }
+    updateDeleteEventUI();
+}
+
+function updateDeleteEventUI() {
+    const controls = getDeleteEventControls();
+
+    if (controls.confirmBtn) controls.confirmBtn.disabled = activeEventSelectedIds.size === 0;
+    if (controls.purgeBtn) controls.purgeBtn.disabled = deletedEventSelectedIds.size === 0;
+    if (controls.emptyBtn) controls.emptyBtn.disabled = eventBin.items.length === 0;
+    if (controls.countEl) {
+        controls.countEl.textContent = deletedEventSelectedIds.size + ' seleccionado' + (deletedEventSelectedIds.size !== 1 ? 's' : '');
+    }
+}
+
+// Pasa los eventos activos seleccionados a la papelera.
+function moveSelectedEventsToBin() {
+    if (!activeEventSelectedIds.size) return;
+
+    const ids = Array.from(activeEventSelectedIds);
+    const events = getEvents().filter(function (event) {
+        return ids.includes(String(event.id));
+    });
+    if (!events.length) return;
+
+    eventBin.load();
+    events.forEach(function (event) {
+        eventBin.add(event);
+    });
+    saveEvents(getEvents().filter(function (event) {
+        return !ids.includes(String(event.id));
+    }));
+
+    ids.forEach(function (id) {
+        if (calendar) {
+            const calendarEvent = calendar.getEventById(id);
+            if (calendarEvent) calendarEvent.remove();
+        }
     });
 
-    updateDeleteEventUI(confirmBtn, countEl);
+    activeEventSelectedIds.clear();
+    renderActiveEventList();
+    renderDeletedEventList();
+    Win98UI.toast(`${events.length} evento(s) movido(s) a la papelera.`, 'info', 'Calendario');
 }
 
-function updateDeleteEventUI(confirmBtn, countEl) {
-    const count = deleteEventSelectedIds.size;
-    confirmBtn.disabled = count === 0;
-    countEl.textContent = count + ' seleccionado' + (count !== 1 ? 's' : '');
-}
+function purgeSelectedEvents() {
+    if (!deletedEventSelectedIds.size) return;
+    const ids = Array.from(deletedEventSelectedIds);
 
-function deleteSelectedEvents() {
-    if (deleteEventSelectedIds.size === 0) return;
-
-    Win98UI.confirm('�Eliminar ' + deleteEventSelectedIds.size + ' evento(s) seleccionado(s)?', {
-        title: 'Eliminar eventos',
-        icon: 'question',
+    Win98UI.confirm(`¿Eliminar permanentemente ${ids.length} evento(s)? Esta acción no se puede deshacer.`, {
+        title: 'Eliminar permanentemente',
+        icon: 'warning',
         okLabel: 'Eliminar',
         cancelLabel: 'Cancelar'
     }).then(function (confirmed) {
         if (!confirmed) return;
+        eventBin.remove(ids);
+        deletedEventSelectedIds.clear();
+        renderDeletedEventList();
+        Win98UI.toast('Evento(s) eliminado(s) permanentemente.', 'warning', 'Calendario');
+    });
+}
 
-        const remaining = getEvents().filter(function (event) {
-            return !deleteEventSelectedIds.has(String(event.id));
-        });
-        saveEvents(remaining);
+function emptyEventBin() {
+    if (!eventBin.items.length) return;
 
-        if (calendar) {
-            deleteEventSelectedIds.forEach(function (id) {
-                const ev = calendar.getEventById(id);
-                if (ev) ev.remove();
-            });
-        }
-
-        deleteEventSelectedIds.clear();
-        const overlay = document.getElementById('deleteEventOverlay');
-        const listEl = document.getElementById('deleteEventList');
-        const confirmBtn = document.getElementById('deleteEventConfirmBtn');
-        const countEl = document.getElementById('deleteEventCount');
-        if (listEl) renderDeleteEventList(listEl, confirmBtn, countEl);
-
-        Win98UI.toast('Evento(s) eliminado(s).', 'info', 'Calendario');
+    Win98UI.confirm(`¿Borrar todos los ${eventBin.items.length} evento(s) eliminados? Esta acción no se puede deshacer.`, {
+        title: 'Borrar todo',
+        icon: 'warning',
+        okLabel: 'Borrar todo',
+        cancelLabel: 'Cancelar'
+    }).then(function (confirmed) {
+        if (!confirmed) return;
+        const removed = eventBin.empty();
+        deletedEventSelectedIds.clear();
+        renderDeletedEventList();
+        Win98UI.toast(`${removed} evento(s) borrados.`, 'warning', 'Calendario');
     });
 }
 
 function initDeleteEventDialog() {
-    const overlay = document.getElementById('deleteEventOverlay');
-    const listEl = document.getElementById('deleteEventList');
-    const confirmBtn = document.getElementById('deleteEventConfirmBtn');
-    const selectAllBtn = document.getElementById('deleteEventSelectAllBtn');
-    const selectNoneBtn = document.getElementById('deleteEventSelectNoneBtn');
-    const countEl = document.getElementById('deleteEventCount');
-
+    const controls = getDeleteEventControls();
+    const overlay = controls.overlay;
     if (!overlay) return;
+
+    eventBin.load();
 
     overlay.querySelectorAll('[data-close-window]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -2272,27 +2453,45 @@ function initDeleteEventDialog() {
         if (e.target === overlay) overlay.hidden = true;
     });
 
-    if (confirmBtn) {
-        confirmBtn.addEventListener('click', deleteSelectedEvents);
-    }
+    if (controls.confirmBtn) controls.confirmBtn.addEventListener('click', moveSelectedEventsToBin);
+    if (controls.restoreBtn) controls.restoreBtn.addEventListener('click', restoreSelectedEvents);
+    if (controls.purgeBtn) controls.purgeBtn.addEventListener('click', purgeSelectedEvents);
+    if (controls.emptyBtn) controls.emptyBtn.addEventListener('click', emptyEventBin);
 
-    if (selectAllBtn) {
-        selectAllBtn.addEventListener('click', function () {
-            const events = getEvents();
-            events.forEach(function (event) {
-                deleteEventSelectedIds.add(String(event.id));
+    const selectAllActive = document.getElementById('deleteEventSelectAllActiveBtn');
+    if (selectAllActive) {
+        selectAllActive.addEventListener('click', function () {
+            getEvents().forEach(function (event) {
+                activeEventSelectedIds.add(String(event.id));
             });
-            renderDeleteEventList(listEl, confirmBtn, countEl);
+            renderActiveEventList();
         });
     }
 
-    if (selectNoneBtn) {
-        selectNoneBtn.addEventListener('click', function () {
-            deleteEventSelectedIds.clear();
-            renderDeleteEventList(listEl, confirmBtn, countEl);
+    const selectNoneActive = document.getElementById('deleteEventSelectNoneActiveBtn');
+    if (selectNoneActive) {
+        selectNoneActive.addEventListener('click', function () {
+            activeEventSelectedIds.clear();
+            renderActiveEventList();
+        });
+    }
+
+    const selectAll = document.getElementById('deleteEventSelectAllBtn');
+    if (selectAll) {
+        selectAll.addEventListener('click', function () {
+            eventBin.items.forEach(function (event) {
+                deletedEventSelectedIds.add(String(event.id));
+            });
+            renderDeletedEventList();
+        });
+    }
+
+    const selectNone = document.getElementById('deleteEventSelectNoneBtn');
+    if (selectNone) {
+        selectNone.addEventListener('click', function () {
+            deletedEventSelectedIds.clear();
+            renderDeletedEventList();
         });
     }
 }
-
-
-
+})();

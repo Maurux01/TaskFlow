@@ -7,13 +7,13 @@
     <title>TaskFlow</title>
     <link rel="icon" type="image/png" href="assets/logo.png?v=1">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="CSS/style.css?v=27" rel="stylesheet">
+    <link href="CSS/style.css?v=28" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/es.global.min.js" defer></script>
-    <script src="js/taskManager.js?v=27" defer></script>
-    <script src="js/index.js?v=27" defer></script>
+    <script src="js/taskManager.js?v=28" defer></script>
+    <script src="js/index.js?v=28" defer></script>
 </head>
 <body>
     <header>
@@ -237,22 +237,35 @@
         </div>
     </footer>
 
-    <!-- ============ VENTANA: ELIMINAR EVENTOS DEL CALENDARIO ============ -->
+    <!-- ============ VENTANA: PAPELERA DE EVENTOS DEL CALENDARIO ============ -->
     <div class="win-overlay" id="deleteEventOverlay" data-window hidden>
         <div class="win-window win-window-lg" role="dialog" aria-modal="true" aria-labelledby="deleteEventTitle">
             <div class="win-titlebar">
-                <span id="deleteEventTitle">🗑️ Eliminar eventos</span>
+                <span id="deleteEventTitle">🗑️ Papelera de eventos</span>
                 <button class="win-titlebar-btn" type="button" data-close-window aria-label="Cerrar">✕</button>
             </div>
             <div class="win-body">
-                <div class="win-toolbar">
-                    <button type="button" id="deleteEventConfirmBtn" disabled>Eliminar seleccionados</button>
-                    <button type="button" id="deleteEventSelectAllBtn">Seleccionar todo</button>
-                    <button type="button" id="deleteEventSelectNoneBtn">Ninguno</button>
+                <div class="delete-event-section">
+                    <h4 class="delete-event-heading">Eventos del calendario</h4>
+                    <div class="win-toolbar">
+                        <button type="button" id="deleteEventBtnConfirm" disabled>Eliminar</button>
+                        <button type="button" id="deleteEventSelectAllActiveBtn">Seleccionar todo</button>
+                        <button type="button" id="deleteEventSelectNoneActiveBtn">Ninguno</button>
+                    </div>
+                    <div class="delete-event-list" id="deleteEventActiveList" role="listbox" aria-label="Eventos activos del calendario"></div>
                 </div>
-                <div class="delete-event-list" id="deleteEventList" role="listbox" aria-label="Eventos del calendario"></div>
-                <div class="delete-event-footer">
-                    <span id="deleteEventCount">0 seleccionados</span>
+                <div class="delete-event-section">
+                    <h4 class="delete-event-heading">Papelera de eventos</h4>
+                    <div class="win-toolbar">
+                        <button type="button" id="deleteEventPurgeBtn" disabled>Eliminar</button>
+                        <button type="button" id="deleteEventEmptyBtn" disabled>Borrar todo</button>
+                        <button type="button" id="deleteEventSelectAllBtn">Seleccionar todo</button>
+                        <button type="button" id="deleteEventSelectNoneBtn">Ninguno</button>
+                    </div>
+                    <div class="delete-event-list" id="deleteEventList" role="listbox" aria-label="Eventos eliminados del calendario"></div>
+                    <div class="delete-event-footer">
+                        <span id="deleteEventCount">0 seleccionados</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -303,8 +316,8 @@
                     <input type="time" id="eventTime">
                     <p class="win-hint">No se permiten fechas ni horas pasadas.</p>
                     <div class="form-actions">
-                        <button type="submit">Guardar</button>
-                        <button type="button" data-close-window>Cancelar</button>
+                        <button type="submit" class="btn-accept">Guardar</button>
+                        <button type="button" class="btn-cancel" data-close-window>Cancelar</button>
                     </div>
                 </form>
             </div>
@@ -328,7 +341,7 @@
                     <input type="time" id="alarmTime" required>
                     <p class="win-hint">No se permiten alarmas en el pasado.</p>
                     <div class="form-actions">
-                        <button type="submit">Agregar alarma</button>
+                        <button type="submit" class="btn-accept">Agregar alarma</button>
                     </div>
                 </form>
                 <div class="win-separator" aria-hidden="true"></div>
