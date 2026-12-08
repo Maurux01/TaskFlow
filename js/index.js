@@ -1564,7 +1564,6 @@
 
         if (!validFormFieldInput({ name: name, description: description, status: status, date: date })) {
             showFormAlert('Por favor completa todos los campos con una fecha válida.');
-            Win98UI.toast('Revisa los campos: nombre, contenido, estado y fecha.', 'error', 'Validación');
             const firstInvalid = !String(name).trim() ? taskNameInput
                 : (!String(description).trim() ? taskDescInput
                     : (!String(date).trim() ? taskDateInput : null));
