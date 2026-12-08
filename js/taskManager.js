@@ -205,14 +205,14 @@ class TaskManager {
         const checked = completed ? 'checked' : '';
         const checkboxLabel = completed ? 'Tarea completada' : 'Tarea pendiente';
 
-        // DONE se controla solo con el botón: se muestra, pero no se puede elegir en el select.
-        const doneOption = status === 'DONE'
-            ? '<option value="DONE" disabled selected>DONE</option>'
+        // La tarea completada se controla solo con el botón: se muestra, pero no se puede elegir en el select.
+        const doneOption = completed
+            ? '<option value="DONE" disabled selected>Completada</option>'
             : '';
 
         const safeName = escapeTaskHtml(name);
-        const doneLabel = completed ? 'Reabrir' : 'Mark As Done';
-        const doneTitle = completed ? 'Reabrir tarea' : 'Marcar como hecha';
+        const doneLabel = completed ? 'Reabrir' : 'Marcar como completada';
+        const doneTitle = completed ? 'Reabrir tarea' : 'Marcar como completada';
 
         card.innerHTML = `
             <div class="task-card-header">
@@ -233,7 +233,7 @@ class TaskManager {
                 </span>
                 <div class="task-card-actions">
                     <button type="button" class="done-button btn btn-success" title="${doneTitle}" aria-pressed="${completed}">${doneLabel}</button>
-                    <button type="button" class="delete-button delete-btn" title="Mover a la papelera" aria-label="Mover a la papelera: ${safeName}">Delete</button>
+                    <button type="button" class="delete-button delete-btn" title="Mover a la papelera" aria-label="Mover a la papelera: ${safeName}">Eliminar</button>
                 </div>
             </div>
         `;

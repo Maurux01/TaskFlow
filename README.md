@@ -56,7 +56,7 @@ TaskFlow/
 1. Pulsa **Nueva tarea**.
 2. Completa nombre, contenido, estado y fecha.
 3. Usa **Agregar** para guardar o **Cancelar** para cerrar sin guardar.
-4. En cada tarea puedes cambiar estado, usar **Mark As Done/Reabrir** o **Delete**.
+4. En cada tarea puedes cambiar estado, usar **Marcar como completada/Reabrir** o **Eliminar**.
 5. Las tareas se guardan automáticamente en el navegador (LocalStorage).
 
 ## Convenciones de UI

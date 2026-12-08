@@ -441,7 +441,7 @@ button[id^="add"]:active {
   gap: 8px;
   min-height: 34px;
   padding: 5px 8px;
-  background: #000080;
+  background: #005f5f;
   color: #ffffff;
   border: 2px outset #c0c0c0;
   border-radius: 0;
@@ -454,7 +454,7 @@ button[id^="add"]:active {
 }
 
 .new-task-btn:hover {
-  background: #1084d0;
+  background: #007a7a;
   border-color: #e0e0e0 #808080 #808080 #e0e0e0;
   transform: translateY(-1px);
 }
@@ -462,7 +462,7 @@ button[id^="add"]:active {
 .new-task-btn:active {
   border-style: inset;
   padding: 6px 7px 4px 9px;
-  background: #000080;
+  background: #005f5f;
 }
 
 .new-task-btn:focus-visible {
@@ -482,7 +482,7 @@ button[id^="add"]:active {
   height: 20px;
   flex: 0 0 20px;
   background: #ffffff;
-  color: #000080;
+  color: #005f5f;
   border: 2px inset #c0c0c0;
   font-size: 14px;
   font-weight: bold;
@@ -1665,7 +1665,7 @@ a {
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
 }
 
-/* Restaurar: verde "hecho", el mismo tono que Mark As Done */
+/* Restaurar: verde "hecho", el mismo tono que Marcar como completada */
 #deleteEventRestoreBtn {
     background: #2f7d32;
     border-color: #8fd49a #1b5e20 #1b5e20 #8fd49a;
