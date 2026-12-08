@@ -211,16 +211,25 @@
                 const button = document.createElement('button');
                 button.type = 'button';
 
-                // Coherencia de colores: aceptar siempre verde, cancelar siempre rojo.
+                // Coherencia de colores: cancelar siempre rojo, aceptar/confirmar positivo verde.
                 const label = String(buttonConfig.label || '').trim().toLowerCase();
-                const isCancel = /^(cancelar|cancel|ahora no|no)$/.test(label);
-                const isAccept = buttonConfig.primary && !isCancel;
-                const extraClass = buttonConfig.class
-                    ? buttonConfig.class
-                    : (isCancel ? 'btn-cancel' : '');
+                const isCancel = /^(cancelar|cancel|ahora no|no|cerrar)$/.test(label);
+                const isDestructive = /eliminar|vaciar|borrar|quitar/.test(label);
+                const isAccept = /^(aceptar|guardar|agregar|sí|si|ok|confirmar)$/.test(label) || (buttonConfig.primary && !isCancel && !isDestructive);
+                const extraClass = buttonConfig.class ? buttonConfig.class : '';
+
+                let toneClass = '';
+                if (isCancel) {
+                    toneClass = 'btn-cancel';
+                } else if (isDestructive) {
+                    toneClass = 'btn-danger-action';
+                } else if (isAccept) {
+                    toneClass = 'btn-accept';
+                }
 
                 button.className = 'win-dialog-btn'
                     + (isAccept ? ' primary' : '')
+                    + (toneClass ? ' ' + toneClass : '')
                     + (extraClass ? ' ' + extraClass : '');
                 button.textContent = buttonConfig.label;
                 button.dataset.result = buttonConfig.id;

@@ -450,11 +450,13 @@ button[id^="add"]:active {
   font-weight: bold;
   cursor: default;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+  transition: background-color 120ms ease, transform 80ms ease, box-shadow 120ms ease;
 }
 
 .new-task-btn:hover {
   background: #1084d0;
   border-color: #e0e0e0 #808080 #808080 #e0e0e0;
+  transform: translateY(-1px);
 }
 
 .new-task-btn:active {
@@ -624,11 +626,13 @@ button[id^="add"]:active {
   cursor: default;
   border-radius: 0;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+  transition: background-color 120ms ease, transform 80ms ease;
 }
 
 .calendar-btn:hover {
   background: #2f7d32;
   border-color: #e0e0e0 #808080 #808080 #e0e0e0;
+  transform: translateY(-1px);
 }
 
 .calendar-btn:active {
@@ -819,6 +823,11 @@ button[id^="add"]:active {
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 120ms ease, transform 80ms ease;
+}
+
+.dock-btn:hover {
+  transform: translateY(-1px);
 }
 
 /* ---------- buttons base ---------- */
@@ -831,10 +840,11 @@ button {
   font-size: 11px;
   cursor: default;
   border-radius: 0;
+  transition: background-color 120ms ease, filter 120ms ease, transform 60ms ease;
 }
 
 button:hover {
-  background: #c0c0c0;
+  background: #d4d0c8;
 }
 
 button:active {
@@ -845,6 +855,17 @@ button:active {
 button:focus {
   outline: 1px dotted #000000;
   outline-offset: -4px;
+}
+
+button:focus-visible {
+  outline: 2px dotted #000000;
+  outline-offset: -4px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+  filter: grayscale(0.2);
 }
 
 /* ---------- footer = taskbar ---------- */
@@ -908,6 +929,20 @@ a {
 }
 
 /* selected task highlight handled via hover above */
+.task-card {
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.task-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 1px 1px 0 #808080;
+  background: #f7f7f2;
+}
+
+.task-card:focus-within {
+  outline: 1px dotted #000080;
+  outline-offset: 2px;
+}
 
 /* ---------- login window (Account.html) ---------- */
 .login-window {
@@ -1303,9 +1338,26 @@ a {
 }
 
 .win-dialog-btn:not(.primary) {
+    background: #c0c0c0;
+    color: #000000;
+    text-shadow: none;
+}
+
+.win-dialog-btn.btn-accept {
     background: #006400;
     color: #ffffff;
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.win-dialog-btn.btn-accept:hover {
+    background: #2f7d32;
+    border-color: #e0e0e0 #808080 #808080 #e0e0e0;
+}
+
+.win-dialog-btn.btn-accept:active {
+    border-style: inset;
+    padding: 3px 9px 1px 11px;
+    background: #006400;
 }
 
 /* Botones de la papelera de eventos - toolbar */
@@ -1338,14 +1390,14 @@ a {
 }
 
 .win-dialog-btn:not(.primary):hover {
-    background: #2f7d32;
+    background: #d4d0c8;
     border-color: #e0e0e0 #808080 #808080 #e0e0e0;
 }
 
 .win-dialog-btn:not(.primary):active {
     border-style: inset;
     padding: 3px 9px 1px 11px;
-    background: #006400;
+    background: #c0c0c0;
 }
 
 /* ---------- Modal: Activar notificaciones (colores intercambiados) ---------- */
@@ -1378,6 +1430,23 @@ a {
 }
 
 .win-dialog-btn.btn-cancel:active {
+    border-style: inset;
+    padding: 3px 9px 1px 11px;
+    background: #800000;
+}
+
+.win-dialog-btn.btn-danger-action {
+    background: #800000;
+    color: #ffffff;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.win-dialog-btn.btn-danger-action:hover {
+    background: #a4262c;
+    border-color: #e0e0e0 #808080 #808080 #e0e0e0;
+}
+
+.win-dialog-btn.btn-danger-action:active {
     border-style: inset;
     padding: 3px 9px 1px 11px;
     background: #800000;
