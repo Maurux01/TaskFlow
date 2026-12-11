@@ -1720,6 +1720,12 @@
         const hasSelection = recycleSelectedIds.size > 0;
         if (recycleRestoreBtn) recycleRestoreBtn.disabled = !hasSelection;
         if (recyclePurgeBtn) recyclePurgeBtn.disabled = !hasSelection;
+
+        if (recycleSelectAllBtn) {
+            const total = recycleBin.items.length;
+            const allSelected = total > 0 && recycleSelectedIds.size === total;
+            recycleSelectAllBtn.textContent = allSelected ? 'Deseleccionar todo' : 'Seleccionar todo';
+        }
     }
 
     function renderRecycleList() {
@@ -1851,9 +1857,17 @@
 
     function selectAllRecycleTasks() {
         if (!recycleBin.items.length) return;
-        recycleBin.items.forEach(function (item) {
-            recycleSelectedIds.add(String(item.id));
+        const allSelected = recycleBin.items.every(function (item) {
+            return recycleSelectedIds.has(String(item.id));
         });
+
+        if (allSelected) {
+            recycleSelectedIds.clear();
+        } else {
+            recycleBin.items.forEach(function (item) {
+                recycleSelectedIds.add(String(item.id));
+            });
+        }
         updateRecycleSelection();
     }
 
