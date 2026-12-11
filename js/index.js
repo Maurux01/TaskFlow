@@ -500,6 +500,7 @@
     const recycleBinOverlay = document.querySelector('#recycleBinOverlay');
     const recycleList = document.querySelector('#recycleList');
     const recycleCount = document.querySelector('#recycleCount');
+    const recycleSelectAllBtn = document.querySelector('#recycleSelectAllBtn');
     const recycleRestoreBtn = document.querySelector('#recycleRestoreBtn');
     const recyclePurgeBtn = document.querySelector('#recyclePurgeBtn');
     const recycleEmptyBtn = document.querySelector('#recycleEmptyBtn');
@@ -528,7 +529,7 @@
     const notifyBtn = document.querySelector('#notifyBtn');
     const soundToggleBtn = document.querySelector('#soundToggleBtn');
     const settingsBtn = document.querySelector('#settingsBtn');
-    const recycleSelectedId = { value: null };
+    const recycleSelectedIds = new Set();
 
     // ============================================================
     // Utilidades de fecha
@@ -1705,17 +1706,18 @@
             recycleCount.textContent = count === 1 ? '1 elemento' : `${count} elementos`;
         }
         if (recycleEmptyBtn) recycleEmptyBtn.disabled = count === 0;
+        if (recycleSelectAllBtn) recycleSelectAllBtn.disabled = count === 0;
     }
 
     function updateRecycleSelection() {
         if (!recycleList) return;
         const items = recycleList.querySelectorAll('.recycle-item');
         items.forEach(function (item) {
-            const selected = String(item.dataset.binId) === String(recycleSelectedId.value);
+            const selected = recycleSelectedIds.has(String(item.dataset.binId));
             item.setAttribute('aria-selected', String(selected));
         });
 
-        const hasSelection = recycleSelectedId.value !== null;
+        const hasSelection = recycleSelectedIds.size > 0;
         if (recycleRestoreBtn) recycleRestoreBtn.disabled = !hasSelection;
         if (recyclePurgeBtn) recyclePurgeBtn.disabled = !hasSelection;
     }
@@ -1725,21 +1727,19 @@
         recycleList.innerHTML = '';
         refreshRecycleBinUI();
 
-        if (
-            recycleSelectedId.value !== null &&
-            !recycleBin.items.some(function (item) {
-                return String(item.id) === String(recycleSelectedId.value);
-            })
-        ) {
-            recycleSelectedId.value = null;
-        }
+        const validIds = new Set(recycleBin.items.map(function (item) {
+            return String(item.id);
+        }));
+        Array.from(recycleSelectedIds).forEach(function (id) {
+            if (!validIds.has(String(id))) recycleSelectedIds.delete(String(id));
+        });
 
         if (!recycleBin.items.length) {
             const empty = document.createElement('p');
             empty.className = 'recycle-empty';
             empty.textContent = 'La papelera está vacía.';
             recycleList.appendChild(empty);
-            recycleSelectedId.value = null;
+            recycleSelectedIds.clear();
             updateRecycleSelection();
             return;
         }
@@ -1750,7 +1750,7 @@
             row.className = 'recycle-item';
             row.dataset.binId = String(item.id);
             row.setAttribute('role', 'option');
-            row.setAttribute('aria-selected', String(String(recycleSelectedId.value) === String(item.id)));
+            row.setAttribute('aria-selected', String(recycleSelectedIds.has(String(item.id))));
 
             const icon = document.createElement('span');
             icon.className = 'recycle-item-icon';
@@ -1779,7 +1779,12 @@
             row.appendChild(date);
 
             row.addEventListener('click', function () {
-                recycleSelectedId.value = item.id;
+                const id = String(item.id);
+                if (recycleSelectedIds.has(id)) {
+                    recycleSelectedIds.delete(id);
+                } else {
+                    recycleSelectedIds.add(id);
+                }
                 updateRecycleSelection();
             });
 
@@ -1791,7 +1796,7 @@
 
     function openRecycleBin() {
         const removed = recycleBin.autoClean();
-        recycleSelectedId.value = null;
+        recycleSelectedIds.clear();
         renderRecycleList();
         const firstItem = recycleList ? recycleList.querySelector('.recycle-item') : null;
         openWindow(recycleBinOverlay, firstItem ? '.recycle-item' : '.win-titlebar-btn');
@@ -1802,36 +1807,54 @@
     }
 
     function restoreSelectedTask() {
-        if (recycleSelectedId.value === null) return;
-        const taskName = recycleBin.find(recycleSelectedId.value);
-        const restored = recycleBin.restore(recycleSelectedId.value, taskManager);
-        if (!restored) return;
+        if (!recycleSelectedIds.size) return;
+        const ids = Array.from(recycleSelectedIds);
+        let restoredCount = 0;
 
+        ids.forEach(function (id) {
+            const restored = recycleBin.restore(id, taskManager);
+            if (restored) restoredCount++;
+        });
+
+        if (!restoredCount) return;
         taskManager.save();
         taskManager.render();
-        recycleSelectedId.value = null;
+        recycleSelectedIds.clear();
         renderRecycleList();
-        Win98UI.toast(`"${restored.name || (taskName && taskName.name) || 'Tarea'}" restaurada.`, 'success', 'Papelera');
+        Win98UI.toast(`${restoredCount} tarea(s) restaurada(s).`, 'success', 'Papelera');
         checkDueTasks();
     }
 
     function purgeSelectedTask() {
-        if (recycleSelectedId.value === null) return;
-        const item = recycleBin.find(recycleSelectedId.value);
-        if (!item) return;
+        if (!recycleSelectedIds.size) return;
+        const ids = Array.from(recycleSelectedIds);
+        const items = ids.map(function (id) { return recycleBin.find(id); }).filter(Boolean);
+        if (!items.length) return;
 
-        Win98UI.confirm(`¿Eliminar permanentemente "${item.name || 'esta tarea'}"? Esta acción no se puede deshacer.`, {
-            title: 'Eliminar permanentemente',
+        const message = items.length === 1
+            ? `¿Eliminar "${items[0].name || 'esta tarea'}"? Esta acción no se puede deshacer.`
+            : `¿Eliminar ${items.length} tareas seleccionadas? Esta acción no se puede deshacer.`;
+
+        Win98UI.confirm(message, {
+            title: 'Eliminar',
             icon: 'warning',
             okLabel: 'Eliminar',
             cancelLabel: 'Cancelar'
         }).then(function (confirmed) {
             if (!confirmed) return;
-            recycleBin.remove(item.id);
-            recycleSelectedId.value = null;
+            items.forEach(function (item) { recycleBin.remove(item.id); });
+            recycleSelectedIds.clear();
             renderRecycleList();
-            Win98UI.toast('Tarea eliminada permanentemente.', 'warning', 'Papelera');
+            Win98UI.toast(`${items.length} tarea(s) eliminada(s).`, 'warning', 'Papelera');
         });
+    }
+
+    function selectAllRecycleTasks() {
+        if (!recycleBin.items.length) return;
+        recycleBin.items.forEach(function (item) {
+            recycleSelectedIds.add(String(item.id));
+        });
+        updateRecycleSelection();
     }
 
     function emptyRecycleBin() {
@@ -1845,7 +1868,7 @@
         }).then(function (confirmed) {
             if (!confirmed) return;
             const removed = recycleBin.empty();
-            recycleSelectedId.value = null;
+            recycleSelectedIds.clear();
             renderRecycleList();
             Win98UI.toast(`${removed} elemento(s) eliminados permanentemente.`, 'warning', 'Papelera');
         });
@@ -2074,6 +2097,7 @@
         if (recycleBinBtn) {
             recycleBinBtn.addEventListener('click', openRecycleBin);
         }
+        if (recycleSelectAllBtn) recycleSelectAllBtn.addEventListener('click', selectAllRecycleTasks);
         if (recycleRestoreBtn) recycleRestoreBtn.addEventListener('click', restoreSelectedTask);
         if (recyclePurgeBtn) recyclePurgeBtn.addEventListener('click', purgeSelectedTask);
         if (recycleEmptyBtn) recycleEmptyBtn.addEventListener('click', emptyRecycleBin);
@@ -2099,7 +2123,11 @@
                 if (nextIndex === null) return;
                 event.preventDefault();
                 rows[nextIndex].focus();
-                recycleSelectedId.value = rows[nextIndex].dataset.binId;
+                const nextId = String(rows[nextIndex].dataset.binId);
+                if (!event.shiftKey && !event.ctrlKey && !event.metaKey) {
+                    recycleSelectedIds.clear();
+                }
+                recycleSelectedIds.add(nextId);
                 updateRecycleSelection();
             });
         }
