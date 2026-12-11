@@ -183,20 +183,19 @@ main {
 
 .task-status {
   font-size: 10px;
-  padding: 0 18px 0 4px;
-  border: 2px outset #c0c0c0;
-  background-color: #c0c0c0;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><path d='M0 2 L4 6 L8 2 Z' fill='black'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 3px center;
+  padding: 1px 6px;
+  border: 2px solid #000000;
+  background-color: #d4d0c8;
+  background-image: none;
   color: #000000;
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
-  cursor: pointer;
+  cursor: default;
   font-family: inherit;
   font-weight: bold;
-  min-width: 96px;
+  min-width: 0;
+  line-height: 1.4;
 }
 
 .task-status.status-pending {
@@ -207,7 +206,6 @@ main {
 .task-status.status-progress {
   background-color: #000080;
   color: #ffffff;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><path d='M0 2 L4 6 L8 2 Z' fill='white'/></svg>");
 }
 
 .task-status.status-important {
@@ -218,7 +216,12 @@ main {
 .task-status.status-done {
   background-color: #006400;
   color: #ffffff;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><path d='M0 2 L4 6 L8 2 Z' fill='white'/></svg>");
+}
+
+/* El estado en la tarjeta es solo visual: se edita desde "Editar tarea". */
+.task-status:disabled {
+  cursor: default;
+  opacity: 1;
 }
 
 .new-task-form {
@@ -2044,7 +2047,7 @@ textarea:focus-visible {
     }
 
     .task-status {
-        min-width: 82px;
+        min-width: 0;
     }
 }
 
@@ -2137,7 +2140,7 @@ textarea:focus-visible {
     }
 
     .task-status {
-        min-height: 44px;
+        min-height: auto;
     }
 
     footer.footer-grid {
@@ -2240,7 +2243,9 @@ textarea:focus-visible {
     }
 
     .task-status {
-        flex: 1 1 100%;
+        flex: 0 0 auto;
+        width: auto;
+        align-self: flex-start;
     }
 
     .task-card-footer {

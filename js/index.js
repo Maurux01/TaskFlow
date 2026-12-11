@@ -1543,13 +1543,34 @@
         }
     }
 
+    function syncTaskStatusOption(task) {
+        if (!taskStatusInput) return;
+        let doneOption = taskStatusInput.querySelector('option[value="DONE"]');
+
+        if (task && isTaskDone(task)) {
+            if (!doneOption) {
+                doneOption = document.createElement('option');
+                doneOption.value = 'DONE';
+                doneOption.textContent = 'Completada';
+                doneOption.disabled = true;
+                taskStatusInput.insertBefore(doneOption, taskStatusInput.firstChild);
+            }
+            doneOption.selected = true;
+            taskStatusInput.value = 'DONE';
+            return;
+        }
+
+        if (doneOption) doneOption.remove();
+        taskStatusInput.value = (task && task.status) ? task.status : 'Pendiente';
+    }
+
     function resetTaskForm() {
         if (taskNameInput) taskNameInput.value = '';
         if (taskDescInput) taskDescInput.value = '';
-        if (taskStatusInput) taskStatusInput.value = 'Pendiente';
         if (taskDateInput) taskDateInput.value = '';
         hideFormAlert();
         refreshTaskDateMin();
+        syncTaskStatusOption(null);
         setTaskFormMode(null);
     }
 
@@ -1580,12 +1601,15 @@
         const task = taskManager.getTaskById(taskId);
         if (!task) return;
 
+        if (isTaskDone(task)) {
+            Win98UI.toast('No se puede editar una tarea completada. Reábrela primero.', 'warning', 'Editar tarea');
+            return;
+        }
+
         setTaskFormMode(task.id);
         if (taskNameInput) taskNameInput.value = task.name || '';
         if (taskDescInput) taskDescInput.value = task.description || '';
-        if (taskStatusInput) {
-            taskStatusInput.value = isTaskDone(task) ? 'Pendiente' : (task.status || 'Pendiente');
-        }
+        syncTaskStatusOption(task);
         if (taskDateInput) taskDateInput.value = task.dueDate || task.date || '';
         hideFormAlert();
         refreshTaskDateMin();
@@ -1625,6 +1649,11 @@
             if (!existingTask) {
                 setTaskFormMode(null);
                 showFormAlert('No se encontró la tarea a editar. Intenta de nuevo.');
+                return;
+            }
+
+            if (isTaskDone(existingTask)) {
+                Win98UI.toast('No se puede editar una tarea completada. Reábrela primero.', 'warning', 'Editar tarea');
                 return;
             }
 
@@ -1927,7 +1956,12 @@
                     const taskId = Number(parentTask.dataset.taskId);
                     if (Number.isNaN(taskId)) return;
 
-                    startTaskEdit(taskId);
+                    if (editingTaskId === taskId && newTaskCollapse && newTaskCollapse.classList.contains('show')) {
+                        resetTaskForm();
+                        collapseTaskForm();
+                    } else {
+                        startTaskEdit(taskId);
+                    }
                     return;
                 }
 

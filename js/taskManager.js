@@ -239,7 +239,7 @@ class TaskManager {
             <div class="task-card-header">
                 <input type="checkbox" class="task-checkbox" ${checked} disabled aria-label="${checkboxLabel}">
                 <span class="task-name ${completed ? 'completed' : ''}">${safeName}</span>
-                <select class="task-status ${taskStatusClass(status)}" aria-label="Estado de ${safeName}">
+                <select class="task-status ${taskStatusClass(status)}" aria-label="Estado de ${safeName}" disabled aria-disabled="true" title="El estado se cambia desde Editar tarea">
                     ${doneOption}
                     <option value="Pendiente" ${status === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
                     <option value="En progreso" ${status === 'En progreso' ? 'selected' : ''}>En progreso</option>
