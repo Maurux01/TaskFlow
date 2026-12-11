@@ -4,7 +4,7 @@ TaskFlow es un planificador de tareas con estética Windows 98 que reúne en una
 
 ## Qué incluye
 
-- **Tareas**: crear, editar estado, marcar como hechas, eliminar y persistir en `localStorage`.
+- **Tareas**: crear, editar (nombre, contenido, fecha y estado), marcar como hechas/reabrir, eliminar y persistir en `localStorage`.
 - **Papelera de reciclaje**: restaurar o eliminar tareas de forma segura.
 - **Calendario**: eventos con FullCalendar y gestión local.
 - **Clima**: temperatura y ubicación actual (Open-Meteo).
@@ -56,8 +56,9 @@ TaskFlow/
 1. Pulsa **Nueva tarea**.
 2. Completa nombre, contenido, estado y fecha.
 3. Usa **Agregar** para guardar o **Cancelar** para cerrar sin guardar.
-4. En cada tarea puedes cambiar estado, usar **Marcar como completada/Reabrir** o **Eliminar**.
-5. Las tareas se guardan automáticamente en el navegador (LocalStorage).
+4. En cada tarea puedes **Editar**, cambiar estado, usar **Marcar como completada/Reabrir** o **Eliminar**.
+5. Al editar, ajusta los campos y pulsa **Guardar cambios** (o **Cancelar** para salir sin guardar).
+6. Las tareas se guardan automáticamente en el navegador (LocalStorage).
 
 ## Convenciones de UI
 

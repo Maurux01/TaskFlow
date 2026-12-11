@@ -389,7 +389,8 @@ button[id^="add"]:active {
 
 /* Botones de acción con bisel Win98 explícito (top/left claro, bottom/right oscuro) */
 .task-card-actions .delete-button,
-.task-card-actions .done-button {
+.task-card-actions .done-button,
+.task-card-actions .edit-button {
   padding: 1px 6px;
   font-size: 10px;
   min-width: 18px;
@@ -412,6 +413,21 @@ button[id^="add"]:active {
 
 .task-card-actions .done-button:active {
   border-color: #1b5e20 #8fd49a #8fd49a #1b5e20;
+  padding: 2px 5px 0 7px;
+}
+
+.task-card-actions .edit-button {
+  background: #3f6ea5;
+  border-color: #a8c4e6 #234a73 #234a73 #a8c4e6;
+  color: #ffffff;
+}
+
+.task-card-actions .edit-button:hover {
+  background: #4a7db8;
+}
+
+.task-card-actions .edit-button:active {
+  border-color: #234a73 #a8c4e6 #a8c4e6 #234a73;
   padding: 2px 5px 0 7px;
 }
 
@@ -2237,7 +2253,8 @@ textarea:focus-visible {
     }
 
     .task-card-actions .done-button,
-    .task-card-actions .delete-button {
+    .task-card-actions .delete-button,
+    .task-card-actions .edit-button {
         flex: 1;
     }
 

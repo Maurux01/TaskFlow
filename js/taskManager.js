@@ -84,6 +84,27 @@ class TaskManager {
         return task;
     }
 
+    // Editar una tarea existente sin cambiar su id ni romper persistencia.
+    updateTask(taskId, data) {
+        const task = this.getTaskById(taskId);
+        if (!task || !data) return null;
+
+        if (Object.prototype.hasOwnProperty.call(data, 'name')) {
+            task.name = data.name;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, 'description')) {
+            task.description = data.description;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, 'dueDate')) {
+            task.dueDate = data.dueDate;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, 'status') && data.status) {
+            task.status = data.status;
+        }
+
+        return task;
+    }
+
     // Sprint 2 - Tarea 6: eliminar la tarea seleccionada
     deleteTask(taskId) {
         const newTasks = [];
@@ -232,6 +253,7 @@ class TaskManager {
                     ${overdue ? '<span class="overdue-badge" title="La fecha de entrega ya pasó">⚠️ Vencida</span>' : ''}
                 </span>
                 <div class="task-card-actions">
+                    <button type="button" class="edit-button btn-secondary-win" title="Editar tarea" aria-label="Editar tarea: ${safeName}">Editar</button>
                     <button type="button" class="done-button btn btn-success" title="${doneTitle}" aria-pressed="${completed}">${doneLabel}</button>
                     <button type="button" class="delete-button delete-btn" title="Mover a la papelera" aria-label="Mover a la papelera: ${safeName}">Eliminar</button>
                 </div>

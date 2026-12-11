@@ -474,6 +474,7 @@
     let calendar = null;
     let weatherErrorShown = false;
     let timerExpiredOnLoad = false;
+    let editingTaskId = null;
 
     const alarms = [];
     const timerState = {
@@ -490,6 +491,7 @@
     const taskList = document.querySelector('#taskList');
     const formAlert = document.querySelector('#formAlert');
     const newTaskCollapse = document.querySelector('#newTaskForm');
+    const newTaskToggleBtn = document.querySelector('.new-task-btn');
     const addTaskBtn = document.querySelector('#addTaskBtn');
     const cancelTaskBtn = document.querySelector('#cancelTaskBtn');
 
@@ -1532,6 +1534,15 @@
         formAlert.textContent = 'Por favor completa todos los campos requeridos.';
     }
 
+    function setTaskFormMode(taskId) {
+        editingTaskId = Number.isFinite(Number(taskId)) ? Number(taskId) : null;
+        if (addTaskBtn) addTaskBtn.textContent = editingTaskId ? 'Guardar cambios' : 'Agregar';
+        if (newTaskToggleBtn) {
+            const label = newTaskToggleBtn.querySelector('span:first-child');
+            if (label) label.textContent = editingTaskId ? 'Editar tarea' : 'Nueva tarea';
+        }
+    }
+
     function resetTaskForm() {
         if (taskNameInput) taskNameInput.value = '';
         if (taskDescInput) taskDescInput.value = '';
@@ -1539,19 +1550,47 @@
         if (taskDateInput) taskDateInput.value = '';
         hideFormAlert();
         refreshTaskDateMin();
+        setTaskFormMode(null);
+    }
+
+    function openTaskForm() {
+        if (!newTaskCollapse) return;
+        if (window.bootstrap && window.bootstrap.Collapse) {
+            const instance = window.bootstrap.Collapse.getOrCreateInstance(newTaskCollapse, { toggle: false });
+            instance.show();
+        } else {
+            newTaskCollapse.classList.add('show');
+            if (newTaskToggleBtn) newTaskToggleBtn.setAttribute('aria-expanded', 'true');
+        }
     }
 
     function collapseTaskForm() {
         if (!newTaskCollapse) return;
-        const toggle = document.querySelector('.new-task-btn');
 
         if (window.bootstrap && window.bootstrap.Collapse) {
             const instance = window.bootstrap.Collapse.getOrCreateInstance(newTaskCollapse, { toggle: false });
             instance.hide();
         } else {
             newTaskCollapse.classList.remove('show');
-            if (toggle) toggle.setAttribute('aria-expanded', 'false');
+            if (newTaskToggleBtn) newTaskToggleBtn.setAttribute('aria-expanded', 'false');
         }
+    }
+
+    function startTaskEdit(taskId) {
+        const task = taskManager.getTaskById(taskId);
+        if (!task) return;
+
+        setTaskFormMode(task.id);
+        if (taskNameInput) taskNameInput.value = task.name || '';
+        if (taskDescInput) taskDescInput.value = task.description || '';
+        if (taskStatusInput) {
+            taskStatusInput.value = isTaskDone(task) ? 'Pendiente' : (task.status || 'Pendiente');
+        }
+        if (taskDateInput) taskDateInput.value = task.dueDate || task.date || '';
+        hideFormAlert();
+        refreshTaskDateMin();
+        openTaskForm();
+        if (taskNameInput) taskNameInput.focus();
     }
 
     function handleAddTask() {
@@ -1571,13 +1610,38 @@
             return;
         }
 
-        if (date < localDateISO()) {
+        if (!editingTaskId && date < localDateISO()) {
             showFormAlert('La fecha de entrega no puede ser anterior a hoy.');
             Win98UI.alert('La fecha de entrega no puede ser anterior a hoy. Las tareas vencidas solo se muestran, no se crean.', {
                 title: 'Fecha inválida',
                 icon: 'error'
             });
             if (taskDateInput) taskDateInput.focus();
+            return;
+        }
+
+        if (editingTaskId) {
+            const existingTask = taskManager.getTaskById(editingTaskId);
+            if (!existingTask) {
+                setTaskFormMode(null);
+                showFormAlert('No se encontró la tarea a editar. Intenta de nuevo.');
+                return;
+            }
+
+            const nextStatus = isTaskDone(existingTask) ? existingTask.status : status;
+            taskManager.updateTask(editingTaskId, {
+                name: name.trim(),
+                description: description.trim(),
+                dueDate: date,
+                status: nextStatus
+            });
+            taskManager.save();
+            taskManager.render();
+            resetTaskForm();
+            collapseTaskForm();
+
+            Win98UI.toast('Tarea actualizada correctamente.', 'success', 'Editar tarea');
+            checkDueTasks();
             return;
         }
 
@@ -1855,6 +1919,18 @@
                 const target = event.target;
                 if (!target || !target.closest) return;
 
+                const editButton = target.closest('.edit-button');
+                if (editButton) {
+                    const parentTask = editButton.closest('[data-task-id]');
+                    if (!parentTask) return;
+
+                    const taskId = Number(parentTask.dataset.taskId);
+                    if (Number.isNaN(taskId)) return;
+
+                    startTaskEdit(taskId);
+                    return;
+                }
+
                 const deleteButton = target.closest('.delete-button');
                 if (deleteButton) {
                     const parentTask = deleteButton.closest('[data-task-id]');
@@ -1934,6 +2010,10 @@
         }
         if (newTaskCollapse) {
             newTaskCollapse.addEventListener('show.bs.collapse', refreshTaskDateMin);
+            newTaskCollapse.addEventListener('hidden.bs.collapse', function () {
+                // Si el usuario cierra el panel, salimos de modo edición para no confundir el flujo.
+                if (editingTaskId) resetTaskForm();
+            });
         }
         if (taskDateInput) {
             taskDateInput.addEventListener('focus', refreshTaskDateMin);
